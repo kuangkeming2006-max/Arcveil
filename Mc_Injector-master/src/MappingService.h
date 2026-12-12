@@ -46,6 +46,7 @@ class MappingService final : public QObject {
     void loaderStarted(const QString &transport);
     void loaderFinished();
     void agentReady(qint64 milliseconds, qint64 jvmtiCalls, qint64 jniCalls);
+    void recordGameplayDiagnostic(const QJsonObject &diagnostic);
     QJsonObject runtimeBinding() const { return m_runtimeBinding; }
     Q_INVOKABLE void cancel();
     Q_INVOKABLE bool rollback();
@@ -62,7 +63,7 @@ class MappingService final : public QObject {
     friend struct TransactionCacheTests;
     friend struct LiveMappingSmoke;
     friend struct DynamicMappingServiceTests;
-    enum class CapturePhase { Initial, Watch, Final, CacheWarmup, Refresh };
+    enum class CapturePhase { Initial, Watch, Final, CacheWarmup, Refresh, ContextFinal };
     void captureLite(CapturePhase phase);
     void selectDetail(CapturePhase phase);
     void captureDetail(CapturePhase phase);
@@ -76,6 +77,18 @@ class MappingService final : public QObject {
     void launch(QStringList arguments, std::function<void(int)> finished);
     void inspect(bool finalCheck);
     void identifyTarget();
+    void captureCandidateVersionEvidence(const QJsonObject &recovery);
+    void captureAuthoredMetadata(bool finalCheck);
+    void beginAuthoredValidation();
+    void nextAuthoredCandidate(const QString &reason);
+    void beginStructuralFallback();
+    QStringList runtimeScopeArguments(const QString &tier) const;
+    void verifyCapturedEnvironment(std::function<void()> verified);
+    bool matchesEnvironment(const QJsonObject &identity) const;
+    void publishRuntimeContext(const QString &validationMode);
+    void showFallback(const QString &mode, const QString &reason);
+    void writeIdentityCatalog();
+    QString activeContractDigest(const QString& gameVersion) const;
     void selectCacheCandidate();
     void checkCached(const mapping_cache::Entry &entry);
     void fallbackFromCache(const QString &reason);
@@ -95,6 +108,7 @@ class MappingService final : public QObject {
     QString m_root, m_tools, m_run, m_pack, m_java, m_helper, m_toolsJar, m_status, m_fingerprint,
         m_start, m_contractDigest;
     QString m_analyzer, m_contracts, m_defaultPack, m_probe;
+    QString m_modernPack, m_legacyPack;
     QPointer<QProcess> m_process;
     void *m_processJob = nullptr;
     MappingEventModel m_events;
@@ -122,6 +136,14 @@ class MappingService final : public QObject {
     bool m_finalCheck = false;
     bool m_upgradeCacheProof = false;
     QJsonObject m_runtimeBinding;
+    QJsonObject m_environment, m_authoredIdentity, m_authoredPack;
+    QStringList m_authoredCandidates;
+    QString m_validationPack;
+    int m_authoredCandidateIndex = 0;
+    bool m_metadataFastPath = false, m_fallbackShown = false, m_referenceAuthoredTried = false;
+    bool m_versionEvidenceTried = false;
+    QStringList m_versionEvidenceCandidates;
+    QJsonObject m_candidateEnvironment;
     QString m_family, m_minecraftVersion, m_mappingIdentity, m_metadataIdentity, m_transport;
     QHash<QString, QString> m_transports; // pid + processStart; never reused for a recycled PID.
 

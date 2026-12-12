@@ -32,7 +32,7 @@ struct DynamicMappingServiceTests {
                                 {"symbols", specs},
                                 {"requiredAlternatives", QJsonArray{}},
                                 {"constructors", QJsonArray{}}});
-        writeObject(pack, {{"providers",
+        writeObject(pack, {{"gameVersion", "1.8.9"}, {"providers",
                             QJsonArray{QJsonObject{
                                 {"family", "Lunar"},
                                 {"dictionaries", QJsonArray{QJsonObject{{"family", "Lunar"},
@@ -70,7 +70,7 @@ struct DynamicMappingServiceTests {
             service.m_root = dir + "/cache";
             service.m_analyzer = worker;
             service.m_contracts = contracts;
-            service.m_defaultPack = pack;
+            service.m_defaultPack = service.m_legacyPack = pack;
             service.m_watchInterval = 20;
             service.m_maxWatchInterval = 60;
             service.m_debounceMs = 10;
@@ -199,8 +199,9 @@ struct DynamicMappingServiceTests {
             check(ready == 1 && !failed && !premature,
                   "only full validation and final recheck emit ready");
             const auto calls = readLog(dir + "/calls.log");
-            check(calls.indexOf(("select-pack " + pack).toUtf8()) >= 0,
-                  "authored bootstrap selects default target pack even with another reference");
+            check(calls.contains("authored source=source.Type0 dictionaries=1") &&
+                      calls.indexOf("authored source=")<calls.indexOf("select-pack "),
+                  "scoped installed authored dictionary is validated before structural reference selection");
             check(calls.contains("resolve A started=100 revalidated=0 matched=70"),
                   "snapshot A matches 70/100");
             check(calls.contains("resolve C started=30 revalidated=70 matched=90"),
