@@ -31,9 +31,23 @@ using namespace overlay_detail;
 #include "../agent/bindings/SmartHotbarPolicy.h"
 
 namespace overlay_detail {
-bool validSmartHotbarConfig(const quint32 packed) noexcept
+bool validSmartHotbarConfig(const QByteArray& packed) noexcept
 {
-    return mcoverlay::hotbar::validPacked(packed);
+    mcoverlay::hotbar::Config config{};
+    return mcoverlay::hotbar::decode(std::string_view(packed.constData(),packed.size()),config);
+}
+
+QByteArray smartHotbarConfigFromSetting(const QVariant& value)
+{
+    // NativeFormat reads REG_DWORD as signed int. Bit 31 is the v2 marker.
+    // Reinterpret only actual 32-bit integers, never signed or overflowing text.
+    const auto type = value.metaType().id();
+    const QByteArray token = type == QMetaType::Int || type == QMetaType::UInt
+        ? QByteArray::number(value.toUInt()) : value.toByteArray();
+    mcoverlay::hotbar::Config config{};
+    if (!mcoverlay::hotbar::decode(token, config))
+        return "0";
+    return QByteArray::fromStdString(mcoverlay::hotbar::encode(config));
 }
 
 QString normalizedRgbColor(const QString &value)

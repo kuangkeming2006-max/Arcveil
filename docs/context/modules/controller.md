@@ -72,7 +72,7 @@ QSettings 和配置档案保存 60–150%（默认 100%）。sendGuiElementScale
 初始同步、应用配置和属性编辑时发送 GUI_ELEMENT_SCALE；接收 CHANGED 消息时严格
 校验字段数和范围后保存。GuiLayout.h 提供纯值校验。窗口宽高的持久化及协议范围为 40–150%。
 
-现有 include 例外是 OverlayManagerCodec.internal.cpp → SmartHotbarPolicy.h 的 validPacked 纯函数；不意味着控制器可以读 BindingCache 或调用 JNI。
+现有 include 例外是 OverlayManagerCodec.internal.cpp → SmartHotbarPolicy.h 的 decode / encode 纯值接口；控制器不读取 BindingCache 或调用 JNI。
 
 ## 测试与按需下钻
 
@@ -141,3 +141,24 @@ rechecks transaction ownership/process identity after observable callbacks befor
 starting either loader. HELLO authenticates transport; BINDING_READY reports successful
 exact JNI lookup and counters; Active/TRANSACTION_COMMIT requires it and RENDERER_READY.
 The attach timeout remains armed until binding succeeds. Invalid receipts fail closed.
+
+## v56.9.4 Smart Hotbar persistence
+
+The private smartHotbarConfig storage is a validated QByteArray protocol token,
+allowing ordered per-key categories beyond the old 32-bit config. Existing numeric
+QSettings values migrate through the shared policy codec. Since v56.9.8,
+`smartHotbarConfigFromSetting` recovers the unsigned bits of native Int/UInt
+values before decoding (Windows reads a high-bit v2 DWORD as a negative Int).
+Text and byte tokens still require strict unsigned fields. Valid legacy settings
+become v3 on load, including named profiles. The independent SMART_HOTBAR message carries v3 tokens;
+Qt properties and session/readiness authorization remain unchanged.
+
+## Silent Aim target filter
+
+`OverlayManager.aimTargetFilter` is a writable integer Qt property: 0 Normal,
+1 Force. Its setter and authenticated `AIM_TARGET_FILTER_CHANGED` path reject
+other values. The `features/aimTargetFilter` QSettings field is included in
+named profiles by the existing complete-group save/apply flow; missing or
+invalid values load as Normal. `sendFeatureSnapshot` sends the independent
+`AIM_TARGET_FILTER` command at initial sync, property edits and profile apply.
+No `FEATURE_STATE` positional field, Aim Assist setting or readiness rule changed.

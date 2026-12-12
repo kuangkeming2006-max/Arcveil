@@ -867,18 +867,30 @@ bool GameBindings::resolveProfile(JNIEnv* const env,
                   profile.label + " (auxiliary mapping did not resolve).");
     }
 
-    bool armorCapability = armorClassesLoaded &&
-        !profile.getItem.empty() &&
+    // Shared inventory members must survive a missing armor class, color
+    // accessor or enchantment helper. Shortcuts can work without a stack
+    // count, while refill needs it to observe depletion.
+    const bool stackItemReady = itemClassesLoaded && !profile.getItem.empty() &&
+        lookupRequired(env, candidate.getItem, [&] {
+            return counted(env)->GetMethodID(itemStack, profile.getItem.c_str(),
+                                             getItemSignature.c_str());
+        });
+    const bool itemIdReady = itemClassesLoaded && !profile.getIdFromItem.empty() &&
+        lookupRequired(env, candidate.getIdFromItem, [&] {
+            return counted(env)->GetStaticMethodID(item, profile.getIdFromItem.c_str(),
+                (std::string("(") + profile.itemSignature + ")I").c_str());
+        });
+    const bool stackSizeReady = itemClassesLoaded && !profile.stackSizeField.empty() &&
+        lookupRequired(env, candidate.stackSize, [&] {
+            return counted(env)->GetFieldID(itemStack, profile.stackSizeField.c_str(), "I");
+        });
+
+    bool armorCapability = armorClassesLoaded && stackItemReady && itemIdReady && stackSizeReady &&
         !profile.hasColor.empty() &&
         !profile.getColor.empty() && !profile.getEnchantmentLevel.empty() &&
-        !profile.getEquipmentInSlot.empty() && !profile.getIdFromItem.empty() &&
-        !profile.stackSizeField.empty() && !profile.getItemDamage.empty();
+        !profile.getEquipmentInSlot.empty() && !profile.getItemDamage.empty();
     if (armorCapability) {
         armorCapability =
-            lookupRequired(env, candidate.getItem, [&] {
-                return counted(env)->GetMethodID(itemStack, profile.getItem.c_str(),
-                                        getItemSignature.c_str());
-            }) &&
             lookupRequired(env, candidate.hasColor, [&] {
                 return counted(env)->GetMethodID(itemArmor, profile.hasColor.c_str(),
                                         (std::string("(") + profile.itemStackSignature + ")Z").c_str());
@@ -897,28 +909,16 @@ bool GameBindings::resolveProfile(JNIEnv* const env,
                     living, profile.getEquipmentInSlot.c_str(),
                     (std::string("(I)") + profile.itemStackSignature).c_str());
             }) &&
-            lookupRequired(env, candidate.getIdFromItem, [&] {
-                return counted(env)->GetStaticMethodID(
-                    item, profile.getIdFromItem.c_str(),
-                    (std::string("(") + profile.itemSignature + ")I").c_str());
-            }) &&
-            lookupRequired(env, candidate.stackSize, [&] {
-                return counted(env)->GetFieldID(itemStack, profile.stackSizeField.c_str(), "I");
-            }) &&
             lookupRequired(env, candidate.getItemDamage, [&] {
                 return counted(env)->GetMethodID(itemStack, profile.getItemDamage.c_str(), "()I");
             });
     }
     if (!armorCapability) {
-        candidate.inventoryField = nullptr;
         candidate.armorInventoryField = nullptr;
-        candidate.getItem = nullptr;
         candidate.hasColor = nullptr;
         candidate.getColor = nullptr;
         candidate.getEnchantmentLevel = nullptr;
         candidate.getEquipmentInSlot = nullptr;
-        candidate.getIdFromItem = nullptr;
-        candidate.stackSize = nullptr;
         candidate.getItemDamage = nullptr;
         log::info(std::string("Armor capability disabled for profile: ") +
                   profile.label + " (auxiliary mapping did not resolve).");
@@ -1186,7 +1186,7 @@ bool GameBindings::resolveProfile(JNIEnv* const env,
                 profile.playerControllerField.c_str(),
                 profile.playerControllerSignature.c_str());
         });
-    bool placementCapability = movementClassesLoaded && controllerFieldAvailable;
+    bool placementCapability = movementClassesLoaded && controllerFieldAvailable && stackItemReady;
     if (placementCapability) {
         const std::string rightClickSignature = std::string("(") +
             profile.playerSignature + profile.worldClientSignature +
@@ -1204,10 +1204,6 @@ bool GameBindings::resolveProfile(JNIEnv* const env,
                 return counted(env)->GetFieldID(inventoryPlayer,
                     profile.mainInventoryField.c_str(),
                     candidate.adapter->inventoryDescriptor(profile.itemStackSignature).c_str());
-            }) &&
-            lookupRequired(env, candidate.getItem, [&] {
-                return counted(env)->GetMethodID(itemStack, profile.getItem.c_str(),
-                    (std::string("()") + profile.itemSignature).c_str());
             }) &&
             lookupRequired(env, candidate.getBlockFromItem, [&] {
                 return counted(env)->GetMethodID(itemBlock,
@@ -1237,7 +1233,7 @@ bool GameBindings::resolveProfile(JNIEnv* const env,
                     profile.syncCurrentPlayItem.c_str(),"()V");
             });
     }
-    bool smartHotbarCapability=safewalkCapability&&placementCapability&&
+    bool smartHotbarCapability=safewalkCapability&&placementCapability&&itemIdReady&&
         itemSwordClassLoaded&&!profile.keyBindsHotbarField.empty()&&
         !profile.windowClick.empty();
     if(smartHotbarCapability) {
@@ -1660,6 +1656,9 @@ bool GameBindings::resolveProfile(JNIEnv* const env,
         clearGlobal(candidate.itemStackClass);
         clearGlobal(candidate.itemClass);
         clearGlobal(candidate.inventoryPlayerClass);
+        candidate.getItem = nullptr;
+        candidate.getIdFromItem = nullptr;
+        candidate.stackSize = nullptr;
         placementCapability = false;
         bedBreakerCapability = false;
         armorCapability = false;
@@ -1701,7 +1700,7 @@ bool GameBindings::resolveProfile(JNIEnv* const env,
         }
     }
     if(smartHotbarCapability&&
-       !makeGlobal(itemSword,candidate.itemSwordClass)) {
+       (!placementCapability||!makeGlobal(itemSword,candidate.itemSwordClass))) {
         smartHotbarCapability=false;
         clearGlobal(candidate.itemSwordClass);
         candidate.keyBindsHotbar=nullptr;
@@ -1792,16 +1791,10 @@ bool GameBindings::resolveProfile(JNIEnv* const env,
             clearGlobal(candidate.itemArmorClass);
             clearGlobal(candidate.enchantmentHelperClass);
             candidate.armorInventoryField = nullptr;
-            if (!movementCapability) {
-                candidate.inventoryField = nullptr;
-                candidate.getItem = nullptr;
-            }
             candidate.hasColor = nullptr;
             candidate.getColor = nullptr;
             candidate.getEnchantmentLevel = nullptr;
             candidate.getEquipmentInSlot = nullptr;
-            candidate.getIdFromItem = nullptr;
-            candidate.stackSize = nullptr;
             candidate.getItemDamage = nullptr;
             log::info(std::string("Armor capability disabled for profile: ") +
                       profile.label + " (failed to publish class references).");

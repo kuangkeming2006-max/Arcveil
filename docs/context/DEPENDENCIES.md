@@ -61,7 +61,7 @@ GUI 元素缩放不改变其他窗口或 HUD 使用的共享 uiScale。
 
 | A → B | 原因 | 使用的接口与入口 | 内部读取策略 |
 | --- | --- | --- | --- |
-| controller → game-bindings 下的纯策略 | 验证 Smart Hotbar 打包值 | `mcoverlay::hotbar::validPacked`，`P/agent/bindings/SmartHotbarPolicy.h`；`OverlayManagerCodec.internal.cpp` | 允许读此纯值契约头；不允许据此扩展到 GameBindings.cpp/JNI。未来可另议 shared-contracts，机械拆分阶段不搬路径 |
+| controller → game-bindings 下的纯策略 | 验证 Smart Hotbar 打包值并迁移旧配置 | `mcoverlay::hotbar::decode` / `encode`，`P/agent/bindings/SmartHotbarPolicy.h`；`OverlayManagerCodec.internal.cpp` | 允许读此纯值契约头；不允许据此扩展到 GameBindings.cpp/JNI。未来可另议 shared-contracts，机械拆分阶段不搬路径 |
 | agent-runtime → 同一纯策略 | 校验、打包与投影 `SMART_HOTBAR` | 同上，`AgentRuntimeControl.cpp`、`AgentRuntimeFeatures.cpp`、`AgentRuntimeFrame.cpp` | 同上 |
 | game-bindings → MappingProvider / BedWarsState / 策略 | 映射字典冻结、队伍与 sidebar 解析、轨迹/瞄准纯计算 | `MappingRegistry/MappingDictionary`，`bedwars` 函数；`AimControl/TrajectoryMath/SafeWalkPolicy/SmartHotbarPolicy/KnockbackEvidence` | 同模块，按需读对应 header；不默认读全部策略 |
 | HypixelApiClient / PlayerStatsService → ApiKeyStore | 取 API key 与配置更新 | `P/src/ApiKeyStore.h`，`changed` 信号；main.cpp 连接 reloadConfiguration | 否；key 存储实现无需带入 UI/IPC 上下文 |
@@ -76,7 +76,7 @@ GUI 元素缩放不改变其他窗口或 HUD 使用的共享 uiScale。
 `McOverlayRendererTests` 直接编译 renderer、WndProc、blur、TSF、AgentLog，并用 `OverlayRendererTestAccess` friend 访问 renderer。
 这是受限测试接口，不应扩散到生产模块。
 
-`RegressionPolicyTests.cpp` 读取 GameBindingsLogical/Gameplay/Hotbar/Movement/Snapshot.cpp 的函数范围与 tsf_candidates.cpp 的源码片段；
+`RegressionPolicyTests.cpp` 读取 GameBindingsLogical/Gameplay/Hotbar/Movement/Snapshot/Resolve.cpp 的函数范围与 tsf_candidates.cpp 的源码片段；
 `LogicalPipelineHookTests` 直接使用 transform 头与 Java fixture；
 `ControllerUiSmoke.h` 使用根属性、objectName 和真实 UI 点击。这些依赖已随本次文件迁移更新，不能仅看 C++ include 图。
 
@@ -249,3 +249,34 @@ emitting `agentGameplayDiagnostic(QJsonObject)`. This is an observation edge,
 also persisted through MappingService's current-owner transaction event log,
 with no path to settings, capability overrides, or Attach Ready authorization.
 See [agent-runtime](modules/agent-runtime.md) and [ipc](modules/ipc.md).
+
+## v56.9.4 Smart Hotbar value boundary
+
+Renderer FeatureSettings -> runtime -> GameBindings GameplaySettings retains nine
+ints, now packed ordered category lists (eight nibbles each). Runtime publishes
+complete hotbar::Config snapshots. Controller <-> runtime uses validated v3 tokens
+through the existing independent SMART_HOTBAR message family and QSettings field.
+Controller continues using only the pure-value policy/codec, never JNI.
+
+## v56.9.5 Silent Aim identity boundary
+
+GameBindingsSnapshot -> EntityMarker.player remains actual class / exact world-player
+object classification. Correction in v56.9.6: Renderer and game-bindings share only
+existing classification/geometry data, never a target eligibility predicate. ESP
+keeps its pre-Force863b92b rendering behavior; only Silent Force broadens aim
+identity qualification. Presentation switches, teammate visibility and projection
+are not targeting authorization. Both run in the Agent and share GameSnapshot;
+no new entity wire protocol is needed. Controller/runtime add the independent
+AIM_TARGET_FILTER 0|1 message family; GameplaySettings projects the typed policy.
+LogicalFrameInput includes the effective filter in existing context cancellation.
+
+## v56.9.7 Force transaction health boundary
+
+AimTargetPolicy removes only Force's target-health requirement. Gameplay and final
+JNI stages share CombatTargetValidation's current-world player classification;
+Normal retains its old health gates. InteractionCommand carries frozen targetFilter
+with intent/target/rotation proof inside the Agent. LogicalStateController checks
+that policy when revising, executing or completing a command; this adds no wire
+fields and does not change ESP or Smart Hotbar. Health-independent target validity
+is never a rendering predicate. New JNI validator tests use function-table doubles;
+historical/current production WGL parity still guards original ESP output.

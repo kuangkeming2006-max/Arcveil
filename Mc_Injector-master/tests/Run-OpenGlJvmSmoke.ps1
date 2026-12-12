@@ -489,12 +489,13 @@ try {
             -LimitSeconds $TimeoutSeconds -Operation 'receiving synthetic Scaffold config receipt' `
             -Received $received
     } while ($line -cne 'SCAFFOLD_CONFIG_APPLIED 1 1')
+    # Legacy v2 and v1 inputs both receive canonical v3 tokens with nine slots.
     $writer.WriteLine('SMART_HOTBAR 2147483649')
     do {
         $line = Read-ProtocolLine -Reader $reader -Stopwatch $protocolWatch `
             -LimitSeconds $TimeoutSeconds -Operation 'receiving synthetic SmartHotbar config receipt' `
             -Received $received
-    } while ($line -cne 'SMART_HOTBAR_APPLIED 2147483649')
+    } while ($line -cne 'SMART_HOTBAR_APPLIED v3:1:0:0:0:0:0:0:0:0:0')
     $gameplayDiagnosticFields = $null
     while ($null -eq $gameplayDiagnosticFields) {
         $line = Read-ProtocolLine -Reader $reader -Stopwatch $protocolWatch `
@@ -528,7 +529,7 @@ try {
         $line = Read-ProtocolLine -Reader $reader -Stopwatch $protocolWatch `
             -LimitSeconds $TimeoutSeconds -Operation 'restoring synthetic SmartHotbar configuration' `
             -Received $received
-    } while ($line -cne 'SMART_HOTBAR_APPLIED 0')
+    } while ($line -cne 'SMART_HOTBAR_APPLIED v3:0:0:0:0:0:0:0:0:0:0')
     $writer.WriteLine('FEATURE_STATE_V3' + $featureV3Payload)
     do {
         $line = Read-ProtocolLine -Reader $reader -Stopwatch $protocolWatch `
