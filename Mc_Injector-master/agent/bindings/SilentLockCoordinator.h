@@ -1801,6 +1801,9 @@ private:
     void clearAttackRequirementLocked(
         const std::uint64_t intentId=0U) noexcept {
         if(intentId&&m_attackRequiredIntentId!=intentId) return;
+        // A cancelled dispatch will reject its late completion. Retire the
+        // published target here while we still own the matching requirement.
+        m_state.committedAttackTargetId=-1;
         m_attackRequiredIntentId=0U;
         m_attackRequiredTargetId=-1;
         m_attackRequiredTargetFilter=aim::AimTargetFilter::Normal;

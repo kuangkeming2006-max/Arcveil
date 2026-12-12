@@ -1,4 +1,5 @@
 #include "../src/OverlayManager.h"
+#include "../src/OverlayManagerCodec.internal.h"
 #include "../src/ProcessScanner.h"
 #include <QCoreApplication>
 #include <QLocalSocket>
@@ -10,6 +11,39 @@
 #include <cstdio>
 
 struct ControllerResponsivenessTests {
+    static bool legacyHotbarChecks() {
+        using overlay_detail::smartHotbarConfigFromSetting;
+        // The same v2 DWORD is returned as Int on Windows and may be UInt
+        // or decimal text in other QSettings backends.
+        const QByteArray expected = "v3:1879048193:1:2:3:4:5:0:0:0:0";
+        for (const QVariant& value : {QVariant(-268389981), QVariant(4026577315U),
+                                      QVariant(QStringLiteral("4026577315"))}) {
+            if (smartHotbarConfigFromSetting(value) != expected) {
+                std::puts("FAIL v2 settings lost hotbar priorities or flags"); return false;
+            }
+        }
+        if (smartHotbarConfigFromSetting(257) != "v3:1:0:0:0:2:0:0:0:0:0" ||
+            smartHotbarConfigFromSetting(QByteArray("-268389981")) != "0" ||
+            smartHotbarConfigFromSetting(QVariant::fromValue(4294967297ULL)) != "0" ||
+            smartHotbarConfigFromSetting(2147483663U) != "0") {
+            std::puts("FAIL legacy hotbar validation"); return false;
+        }
+        OverlayManager manager;
+        if (!manager.saveConfig("Legacy hotbar")) return false;
+        QSettings settings;
+        settings.setValue("ConfigProfiles/Legacy hotbar/features/smartHotbarConfig", -268389981);
+        settings.sync();
+        if (!manager.applyConfig("Legacy hotbar") || manager.m_smartHotbarConfig != expected) {
+            std::puts("FAIL named v2 hotbar profile migration"); return false;
+        }
+        manager.flushFeatureSettings();
+        OverlayManager restored;
+        if (restored.m_smartHotbarConfig != expected) {
+            std::puts("FAIL migrated hotbar reload"); return false;
+        }
+        manager.removeConfig("Legacy hotbar");
+        return true;
+    }
     static bool targetFilterChecks() {
         OverlayManager filter;
         if (filter.aimTargetFilter() != 0 ||
@@ -109,7 +143,7 @@ struct ControllerResponsivenessTests {
         return true;
     }
     static bool run() {
-        if (!targetFilterChecks()) return false;
+        if (!targetFilterChecks() || !legacyHotbarChecks()) return false;
         // Renderer readiness alone must never authorize a verified mapping.
         {
             OverlayManager guarded;

@@ -61,7 +61,7 @@ GUI 元素缩放不改变其他窗口或 HUD 使用的共享 uiScale。
 
 | A → B | 原因 | 使用的接口与入口 | 内部读取策略 |
 | --- | --- | --- | --- |
-| controller → game-bindings 下的纯策略 | 验证 Smart Hotbar 打包值 | `mcoverlay::hotbar::validPacked`，`P/agent/bindings/SmartHotbarPolicy.h`；`OverlayManagerCodec.internal.cpp` | 允许读此纯值契约头；不允许据此扩展到 GameBindings.cpp/JNI。未来可另议 shared-contracts，机械拆分阶段不搬路径 |
+| controller → game-bindings 下的纯策略 | 验证 Smart Hotbar 打包值并迁移旧配置 | `mcoverlay::hotbar::decode` / `encode`，`P/agent/bindings/SmartHotbarPolicy.h`；`OverlayManagerCodec.internal.cpp` | 允许读此纯值契约头；不允许据此扩展到 GameBindings.cpp/JNI。未来可另议 shared-contracts，机械拆分阶段不搬路径 |
 | agent-runtime → 同一纯策略 | 校验、打包与投影 `SMART_HOTBAR` | 同上，`AgentRuntimeControl.cpp`、`AgentRuntimeFeatures.cpp`、`AgentRuntimeFrame.cpp` | 同上 |
 | game-bindings → MappingProvider / BedWarsState / 策略 | 映射字典冻结、队伍与 sidebar 解析、轨迹/瞄准纯计算 | `MappingRegistry/MappingDictionary`，`bedwars` 函数；`AimControl/TrajectoryMath/SafeWalkPolicy/SmartHotbarPolicy/KnockbackEvidence` | 同模块，按需读对应 header；不默认读全部策略 |
 | HypixelApiClient / PlayerStatsService → ApiKeyStore | 取 API key 与配置更新 | `P/src/ApiKeyStore.h`，`changed` 信号；main.cpp 连接 reloadConfiguration | 否；key 存储实现无需带入 UI/IPC 上下文 |
@@ -76,7 +76,7 @@ GUI 元素缩放不改变其他窗口或 HUD 使用的共享 uiScale。
 `McOverlayRendererTests` 直接编译 renderer、WndProc、blur、TSF、AgentLog，并用 `OverlayRendererTestAccess` friend 访问 renderer。
 这是受限测试接口，不应扩散到生产模块。
 
-`RegressionPolicyTests.cpp` 读取 GameBindingsLogical/Gameplay/Hotbar/Movement/Snapshot.cpp 的函数范围与 tsf_candidates.cpp 的源码片段；
+`RegressionPolicyTests.cpp` 读取 GameBindingsLogical/Gameplay/Hotbar/Movement/Snapshot/Resolve.cpp 的函数范围与 tsf_candidates.cpp 的源码片段；
 `LogicalPipelineHookTests` 直接使用 transform 头与 Java fixture；
 `ControllerUiSmoke.h` 使用根属性、objectName 和真实 UI 点击。这些依赖已随本次文件迁移更新，不能仅看 C++ include 图。
 

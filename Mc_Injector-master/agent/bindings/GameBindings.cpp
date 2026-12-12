@@ -45,7 +45,8 @@ GameplayDiagnostics GameBindings::gameplayDiagnostics() const noexcept
         if(!complete(c.movementKeyFields)||!complete(c.motionFields)||!c.onGround||!c.jump)
             result.missingBindings|=2U;
         if(!c.inventoryField||!c.currentItem||!c.mainInventory) result.missingBindings|=4U;
-        if(!c.itemStackClass||!c.itemBlockClass||!c.getItem||!c.getBlockFromItem)
+        if(!c.itemStackClass||!c.itemBlockClass||!c.getItem||!c.getBlockFromItem||
+           !c.itemClass||!c.getIdFromItem)
             result.missingBindings|=8U;
         if(!c.playerControllerClass||!c.playerControllerField||!c.enumFacingClass||!c.vec3Class||
            !c.onPlayerRightClick||!c.getIdFromBlock||!c.getFacingByIndex||!c.vec3Constructor||

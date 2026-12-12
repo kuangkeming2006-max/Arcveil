@@ -140,7 +140,10 @@ IDs 1..8. Zero means vanilla. Invalid flags, duplicates, holes, overflow and ext
 fields are rejected. v1/v2 numeric input migrates; new output uses v3. Both shipped
 processes must be upgraded together. Controller persists the validated token in
 the existing smartHotbarConfig QSettings key, including named profiles. Numeric
-legacy config receipts retain numeric JSON packed values; v3 receipts use strings.
+legacy receipts from older Agents retain numeric JSON packed values in the
+Controller. The current Agent sends canonical v3 strings in SMART_HOTBAR_APPLIED
+even for legacy numeric input. The Items diagnostic bit (8) includes a missing
+item class or item ID lookup.
 No FEATURE_STATE_V3 positional fields changed; receipts remain diagnostic only.
 
 ## Silent Aim target filter

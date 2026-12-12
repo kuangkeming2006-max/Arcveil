@@ -126,6 +126,26 @@ int main()
     check(bindingSource.find("m_smartHotbarKeyDown")==std::string::npos&&
         bindingSource.find("consumeSmartHotbarPress")!=std::string::npos,
         "smart hotbar uses actual consumed key binding events, never render polling");
+    const auto resolver=function(source("GameBindingsResolve.cpp"),"resolveProfile");
+    const auto armor=resolver.find("bool armorCapability");
+    const auto itemRefs=resolver.find("if (!itemClassRefsPublished)");
+    const auto itemRefsEnd=resolver.find("\n    }",itemRefs);
+    for(const std::string field:{"getItem","getIdFromItem","stackSize"}) {
+        const auto lookup=resolver.find("lookupRequired(env, candidate."+field+",");
+        const auto clear=resolver.find("candidate."+field+" = nullptr;");
+        check(lookup<armor&&armor<itemRefs&&itemRefs<clear&&clear<itemRefsEnd&&
+              resolver.rfind("candidate."+field+" = nullptr;")==clear,
+              "shared item lookups and their cleanup are independent of optional armor");
+    }
+    const auto hotbarCapability=bindingSource.find("const bool smartHotbarCapability=");
+    const auto capabilityEnd=bindingSource.find(';',hotbarCapability);
+    check(resolver.find("placementCapability&&itemIdReady")!=std::string::npos&&
+          bindingSource.find("cache->itemClass",hotbarCapability)<capabilityEnd&&
+          bindingSource.find("cache->getIdFromItem",hotbarCapability)<capabilityEnd,
+          "Smart Hotbar requires a resolved and published item ID lookup");
+    check(bindingSource.find("cache->stackSize&&cache->rightClickMouse")!=std::string::npos&&
+          bindingSource.find("cache->stackSize",hotbarCapability)>capabilityEnd,
+          "a missing count disables refill independently of key selection");
     check(function(hotbarSource,"consumeSmartHotbarPress").find("windowClick")==std::string::npos,
         "hotbar key hook cannot send inventory clicks");
     check(function(hotbarSource,"onItemUse").find("windowClick")==std::string::npos,

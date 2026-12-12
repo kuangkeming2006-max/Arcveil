@@ -163,6 +163,12 @@ are excluded from Blocks and refill; TNT is also distinct from general Blocks.
 Legacy inventory APIs supply the item IDs; modern inventory remains unsupported.
 No Java hook signature or mapping symbol changed.
 
+In v56.9.8 the resolver owns `getItem`, `getIdFromItem` and `stackSize` as
+shared inventory members. Optional armor failure leaves them intact. Hotbar
+selection requires the published item class and ID lookup. Refill additionally
+requires the count field and right-click method. Missing item identity is
+reported under the existing Items diagnostic bit (8).
+
 ## v56.9.7 Silent Aim target identity policy (health-independent Force)
 
 Start at `AimTargetPolicy.h`, then `GameBindingsGameplay.cpp::updateGameplay`.
@@ -186,7 +192,8 @@ list work. Normal's snapshot/publication/execution health expressions remain.
 `InteractionCommand.targetFilter` is frozen with target/intent/rotation proof and
 is propagated through pending, revise, publish, click and execution. Matching also
 checks current effective policy; switching away/back cannot revive stale commands
-or completion callbacks. Execution validates the frozen transaction before JNI,
+or completion callbacks. Cancelling a matching requirement clears the committed
+target immediately, including when no completion arrives. Execution validates the frozen transaction before JNI,
 after geometry, and again after swing. No controller/IPC setting format changes.
 Existing combat-eye/AABB, FOV/ranges, block/ray/reach and published-target geometry
 checks remain; Force publication/execution skip only target getHealth, not validity.

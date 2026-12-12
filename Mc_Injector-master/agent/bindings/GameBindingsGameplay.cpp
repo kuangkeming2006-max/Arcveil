@@ -307,7 +307,8 @@ bool GameBindings::updateGameplay(JNIEnv* const env,
         cache->keyBindingClass!=nullptr&&cache->keyBindsHotbar!=nullptr&&
         cache->keyBindingIsPressed!=nullptr&&cache->getKeyCode!=nullptr&&cache->inventoryField!=nullptr&&
         cache->currentItem!=nullptr&&cache->mainInventory!=nullptr&&
-        cache->getItem!=nullptr&&cache->itemSwordClass!=nullptr&&
+        cache->getItem!=nullptr&&cache->itemClass!=nullptr&&cache->getIdFromItem!=nullptr&&
+        cache->itemSwordClass!=nullptr&&
         cache->itemBlockClass!=nullptr&&cache->playerControllerField!=nullptr&&
         cache->windowClick!=nullptr&&cache->syncCurrentPlayItem!=nullptr;
     const bool legacyPredicatesObserved=cache&&cache->adapter&&
@@ -321,14 +322,17 @@ bool GameBindings::updateGameplay(JNIEnv* const env,
     m_smartHotbarConfig.store(hotbar::pack(smartHotbarRequested,
         requested.smartHotbarActions),std::memory_order_release);
     m_smartHotbarHook.setEnabled(smartHotbarRequested);
-    m_refillEnabled.store(smartHotbarRequested&&requested.smartHotbarRefill,
-        std::memory_order_release);
-    m_itemUseHook.setEnabled(smartHotbarRequested&&requested.smartHotbarRefill);
+    const bool refillRequested=smartHotbarRequested&&requested.smartHotbarRefill&&
+        cache->stackSize&&cache->rightClickMouse;
+    m_refillEnabled.store(refillRequested,std::memory_order_release);
+    m_itemUseHook.setEnabled(refillRequested);
+    if(!refillRequested) {
+        m_smartHotbarRefillRequest.store(0,std::memory_order_release);
+        m_refillSlot=-1;
+    }
     if(!smartHotbarRequested) {
         restoreHotbarMovement(env);
         m_smartHotbarRequest.store(0,std::memory_order_release);
-        m_smartHotbarRefillRequest.store(0,std::memory_order_release);
-        m_refillSlot=-1;
     }
     const bool bedBreakerRequested = requested.bedBreaker && localWorld;
     const bool movementRequested = requested.safewalk || requested.scaffold ||
@@ -462,7 +466,7 @@ bool GameBindings::updateGameplay(JNIEnv* const env,
     if (env->ExceptionCheck() == JNI_TRUE) return fail();
 
     if(smartHotbarRequested&&(!m_smartHotbarHook.ready()||
-       (requested.smartHotbarRefill&&!m_itemUseHook.ready()))&&
+       (refillRequested&&!m_itemUseHook.ready()))&&
        cache->keyBindingIsPressed&&tickMilliseconds>=m_nextSmartHotbarHookAttemptTick) {
         m_nextSmartHotbarHookAttemptTick=tickMilliseconds+5000U;
         (void)m_smartHotbarHook.install(m_vm,cache->keyBindingIsPressed,this,
@@ -470,7 +474,7 @@ bool GameBindings::updateGameplay(JNIEnv* const env,
                 return static_cast<GameBindings*>(owner)->consumeSmartHotbarPress(jni,binding);
             });
         m_smartHotbarHook.setEnabled(true);
-        if(requested.smartHotbarRefill&&cache->rightClickMouse) {
+        if(refillRequested) {
             (void)m_itemUseHook.install(m_vm,cache->rightClickMouse,this,
                 [](void* owner,JNIEnv* jni,jobject mc,bool entering) noexcept {
                     return static_cast<GameBindings*>(owner)->onItemUse(jni,mc,entering);

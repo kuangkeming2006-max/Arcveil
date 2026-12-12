@@ -186,6 +186,10 @@ bool GameBindings::processSmartHotbarRequests(JNIEnv* env,jobject minecraft,
         return false;
     }
     const auto* c=m_cache.get();
+    if(c&&(!c->itemClass||!c->getIdFromItem)) {
+        m_gameplayBlockReason.store(GameplayBlockReason::BindingsUnavailable,std::memory_order_relaxed);
+        return false;
+    }
     if(!env||!minecraft||!c||!hotbar::enabled(
            m_smartHotbarConfig.load(std::memory_order_acquire))||
        env->PushLocalFrame(96)<0) {if(env) clearException(env);requeue();return false;}
@@ -214,7 +218,6 @@ bool GameBindings::processSmartHotbarRequests(JNIEnv* env,jobject minecraft,
         if(item) {
             // IDs come from the validated legacy inventory API. Unknown IDs
             // cannot admit pressure plates into the building-block category.
-            if(!c->itemClass||!c->getIdFromItem) continue;
             const jint id=env->CallStaticIntMethod(c->itemClass,c->getIdFromItem,item);
             if(env->ExceptionCheck()) {requeue();return false;}
             kinds[static_cast<std::size_t>(slot)]=hotbar::classify(id,

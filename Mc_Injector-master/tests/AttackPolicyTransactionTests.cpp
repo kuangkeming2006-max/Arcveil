@@ -121,6 +121,8 @@ void filterSwitchPendingAndInFlight() {
             auto old=fixture.arm();
             if(inFlight) old=fixture.dispatch();
             fixture.setFilter(after);
+            check(fixture.controller.latest().committedAttackTargetId==-1,
+                "filter change retires the committed target before any callback");
             check(fixture.controller.pendingAttack().kind==InteractionCommandKind::None,
                 "switching target filter clears pending or dispatched attack requirement");
             check(!fixture.controller.validateAttackTransaction(old)&&
@@ -167,11 +169,18 @@ void publicationRefreshAndRelease() {
     check(fixture.controller.validateAttackTransaction(command),
         "refreshed rotation becomes executable only with current proof");
     fixture.controller.observeCameraInput({}, {},-1,false,fixture.input.physicsTick);
+    check(fixture.controller.latest().committedAttackTargetId==-1,
+        "release clears the committed target even if completion never arrives");
     check(!fixture.controller.validateAttackTransaction(command),
         "release still invalidates an already returned attack command");
     fixture.controller.attackDispatched(command,true);
     check(fixture.controller.latest().attackDispatchCount==0,
         "released stale completion cannot manufacture a successful dispatch");
+    fixture.input.leftMouseDown=false;
+    fixture.input.candidates={};
+    fixture.sample();
+    check(fixture.controller.latest().committedAttackTargetId==-1,
+        "a stale completion cannot restore the previous target on a later frame");
 }
 
 } // namespace
