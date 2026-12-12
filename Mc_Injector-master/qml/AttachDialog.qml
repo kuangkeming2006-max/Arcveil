@@ -7,126 +7,178 @@ import McOverlay 1.0
 Popup {
     required property var host
     signal confirmAttach(int pid)
+
     id: attachDialog
     objectName: "attachDialog"
     onOpened: Lifecycle.record("attach dialog opened")
     onClosed: Lifecycle.record("attach dialog closed")
     parent: Overlay.overlay
     anchors.centerIn: parent
-    width: Math.min(520, host.width - 80)
-    height: 370
+    width: Math.min(Theme.s(460), host.width - Theme.s(64))
+    height: dialogContent.implicitHeight + Theme.s(44)
     modal: true
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     padding: 0
 
     Overlay.modal: Rectangle {
-        color: "#66000000"
-        Behavior on opacity { NumberAnimation { duration: 180 } }
+        color: Theme.scrim
+        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
     }
 
     background: Rectangle {
-        radius: 26
-        color: host.surfaceColor
+        radius: Theme.s(14)
+        antialiasing: true
+        color: Theme.base
         border.width: 1
-        border.color: host.outlineVariantColor
+        border.color: Theme.divider
     }
 
     contentItem: ColumnLayout {
+        id: dialogContent
         anchors.fill: parent
-        anchors.margins: 28
-        spacing: 16
+        anchors.margins: Theme.s(22)
+        spacing: Theme.s(14)
 
-        Rectangle {
-            Layout.preferredWidth: 52
-            Layout.preferredHeight: 52
-            radius: 17
-            color: host.primaryContainer
-            Text { anchors.centerIn: parent; text: "↗"; color: host.primaryContainerText; font.pixelSize: 23; font.weight: Font.Bold }
-        }
-        Text {
-            Layout.fillWidth: true
-            text: "Load native in-game overlay?"
-            color: host.textColor
-            font.pixelSize: 24
-            font.weight: Font.DemiBold
-        }
-        Text {
-            Layout.fillWidth: true
-            text: (host.pendingProcess.windowTitle || "Selected Java process")
-                  + "\nPID " + (host.pendingProcess.pid || "—")
-            color: host.secondaryTextColor
-            font.pixelSize: 14
-            wrapMode: Text.WordWrap
-        }
-        Text {
-            Layout.fillWidth: true
-            text: "The controller first tries the official JVM Attach API. If runtime Attach is unavailable, a selected game JVM can use a visible LoadLibraryW fallback and the DLL's explicit startup export. No Mod JAR is copied into the game."
-            color: host.secondaryTextColor
-            font.pixelSize: 12
-            wrapMode: Text.WordWrap
-        }
-        Item { Layout.fillHeight: true }
         RowLayout {
             Layout.fillWidth: true
+            spacing: Theme.s(12)
+            Rectangle {
+                Layout.preferredWidth: Theme.s(40)
+                Layout.preferredHeight: Theme.s(40)
+                radius: Theme.s(10)
+                color: Theme.accentContainer
+                Text {
+                    anchors.centerIn: parent
+                    text: "↗"
+                    color: Theme.onAccentContainer
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sp(18)
+                    font.weight: Font.Bold
+                }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                Text {
+                    Layout.fillWidth: true
+                    text: "Load native in-game overlay?"
+                    color: Theme.text
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sp(16)
+                    font.weight: Font.DemiBold
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: "Verified pre-injection mapping check"
+                    color: Theme.subtext0
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sp(12)
+                }
+            }
+        }
+
+        // Target process summary chip
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: targetInfoCol.implicitHeight + Theme.s(20)
+            radius: Theme.s(10)
+            color: Theme.mantle
+            border.width: 1
+            border.color: Theme.divider
+
+            ColumnLayout {
+                id: targetInfoCol
+                anchors.fill: parent
+                anchors.margins: Theme.s(10)
+                spacing: Theme.s(4)
+                Text {
+                    Layout.fillWidth: true
+                    text: host.pendingProcess.windowTitle || "Selected Java process"
+                    color: Theme.text
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sp(13.5)
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
+                Text {
+                    text: "PID " + (host.pendingProcess.pid || "—")
+                    color: Theme.overlay0
+                    font.family: Theme.monoFontFamily
+                    font.pixelSize: Theme.sp(11.5)
+                }
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: "Arcveil first tries the official JVM Attach API, falling back to a visible LoadLibraryW loader when needed. No Mod JAR is copied into the game."
+            color: Theme.subtext0
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.sp(12)
+            wrapMode: Text.WordWrap
+            lineHeight: 1.4
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: Theme.s(4)
+            spacing: Theme.s(8)
             Item { Layout.fillWidth: true }
             MaterialButton {
                 text: "Cancel"
-                filled: false
-                foregroundColor: host.primaryColor
-                outlineColor: "transparent"
+                variant: "ghost"
                 onClicked: attachDialog.close()
             }
             MaterialButton {
                 text: OverlayManager.busy ? "Attaching…" : "Load DLL"
                 iconText: "↗"
-                containerColor: host.primaryColor
+                variant: "filled"
                 enabled: !OverlayManager.busy
                 onClicked: attachDialog.confirmAttach(host.pendingProcess.pid || 0)
             }
         }
     }
 
-    // Modal content uses the requested emphasized-decelerate expansion.
+    // Bidirectional 200ms OutCubic modal enter/exit
     enter: Transition {
         ParallelAnimation {
             NumberAnimation {
                 property: "opacity"
                 from: 0
                 to: 1
-                duration: 300
+                duration: 200
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
+                easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
             }
             NumberAnimation {
                 property: "scale"
-                from: 0.86
-                to: 1
-                duration: 380
+                from: 0.94
+                to: 1.0
+                duration: 200
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
+                easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
             }
         }
     }
 
-    // Material standard-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15).
     exit: Transition {
         ParallelAnimation {
             NumberAnimation {
                 property: "opacity"
                 from: 1
                 to: 0
-                duration: 180
+                duration: 160
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: [0.3, 0.0, 0.8, 0.15, 1.0, 1.0]
+                easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
             }
             NumberAnimation {
                 property: "scale"
-                from: 1
-                to: 0.92
-                duration: 180
+                from: 1.0
+                to: 0.94
+                duration: 160
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: [0.3, 0.0, 0.8, 0.15, 1.0, 1.0]
+                easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
             }
         }
     }

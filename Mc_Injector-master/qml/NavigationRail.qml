@@ -4,6 +4,8 @@ import QtQuick.Layouts
 import QtQuick.Window
 import McOverlay 1.0
 
+// Left Navigation Rail living in Catppuccin crust (Tier 1) with compact desktop
+// proportions, M3 tonal active capsule, quick theme toggle, and session card.
 Rectangle {
     required property var host
     signal routeRequested(string route)
@@ -13,58 +15,100 @@ Rectangle {
     signal cancelAttachRequested()
     signal paneWidthRequested(real paneWidth)
     signal paneWidthCommitted()
+
     id: navigationRail
     width: host.navigationPaneWidth
     z: 2
     anchors.left: parent.left
     anchors.bottom: parent.bottom
-    color: host.darkTheme ? "#15181E" : "#F1ECF4"
-
-    Behavior on color { ColorAnimation { duration: 320 } }
+    color: Theme.crust
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.leftMargin: 22
-        anchors.rightMargin: 22
-        anchors.topMargin: 26
-        anchors.bottomMargin: 24
-        spacing: 18
+        anchors.leftMargin: Theme.s(12)
+        anchors.rightMargin: Theme.s(12)
+        anchors.topMargin: Theme.s(14)
+        anchors.bottomMargin: Theme.s(12)
+        spacing: Theme.s(12)
 
+        // Compact brand bar (40x40px badge + wordmark + quick light/dark toggle)
         RowLayout {
             Layout.fillWidth: true
-            spacing: 14
+            spacing: Theme.s(10)
 
             Rectangle {
-                Layout.preferredWidth: 56
-                Layout.preferredHeight: 56
-                radius: 18
-                color: host.primaryColor
+                Layout.preferredWidth: Theme.s(38)
+                Layout.preferredHeight: Theme.s(38)
+                radius: Theme.s(10)
+                antialiasing: true
+                color: Theme.accent
 
-                Text {
+                Canvas {
+                    id: brandCanvas
                     anchors.centerIn: parent
-                    text: "A"
-                    color: host.primaryForegroundColor
-                    font.pixelSize: 25
-                    font.weight: Font.Bold
+                    width: Theme.s(20)
+                    height: Theme.s(20)
+                    antialiasing: true
+                    onPaint: {
+                        const ctx = getContext("2d")
+                        ctx.reset()
+                        ctx.strokeStyle = Theme.onAccent.toString()
+                        ctx.lineWidth = Math.max(2.0, width * 0.12)
+                        ctx.lineCap = "round"
+                        ctx.lineJoin = "round"
+                        ctx.beginPath()
+                        ctx.moveTo(width * 0.16, height * 0.84)
+                        ctx.lineTo(width * 0.50, height * 0.14)
+                        ctx.lineTo(width * 0.84, height * 0.84)
+                        ctx.stroke()
+                        ctx.beginPath()
+                        ctx.moveTo(width * 0.30, height * 0.60)
+                        ctx.lineTo(width * 0.70, height * 0.60)
+                        ctx.stroke()
+                    }
+                    Connections {
+                        target: Theme
+                        function onThemeChanged() { brandCanvas.requestPaint() }
+                    }
                 }
             }
 
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 1
-                Text {
+                RowLayout {
                     Layout.fillWidth: true
-                    text: "ARCVEIL"
-                    color: host.textColor
-                    font.pixelSize: 17
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
+                    spacing: Theme.s(6)
+                    Text {
+                        text: "Arcveil"
+                        color: Theme.text
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.sp(15)
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+                    Rectangle {
+                        Layout.preferredHeight: Theme.s(18)
+                        Layout.preferredWidth: verBadgeText.implicitWidth + Theme.s(10)
+                        radius: Theme.s(5)
+                        color: Theme.tertiaryContainer
+                        Text {
+                            id: verBadgeText
+                            anchors.centerIn: parent
+                            text: MappingService.internalVersion
+                            color: Theme.onTertiaryContainer
+                            font.family: Theme.monoFontFamily
+                            font.pixelSize: Theme.sp(10)
+                            font.weight: Font.DemiBold
+                        }
+                    }
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: host.workspaceUnlocked ? "Process workspace" : "Process setup"
-                    color: host.secondaryTextColor
-                    font.pixelSize: 12
+                    text: host.workspaceUnlocked ? "Session workspace" : "Process setup"
+                    color: Theme.subtext0
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sp(11.5)
                     elide: Text.ElideRight
                 }
             }
@@ -73,38 +117,38 @@ Rectangle {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 1
-            color: host.outlineVariantColor
+            color: Theme.divider
         }
 
         Item {
             Layout.fillWidth: true
-            Layout.preferredHeight: 14
+            Layout.preferredHeight: Theme.s(16)
 
             Text {
-                anchors.fill: parent
-                text: "SETUP"
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.s(8)
+                anchors.verticalCenter: parent.verticalCenter
+                text: "DISCOVERY"
                 opacity: host.workspaceUnlocked ? 0 : 1
-                color: host.secondaryTextColor
-                font.pixelSize: 10
-                font.weight: Font.Bold
-                font.letterSpacing: 1.2
-                Behavior on opacity { NumberAnimation { duration: 160 } }
+                color: Theme.overlay0
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sp(10.5)
+                font.weight: Font.DemiBold
+                font.letterSpacing: 0.9
+                Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
             }
             Text {
-                anchors.fill: parent
-                text: "PROCESS TOOLS"
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.s(8)
+                anchors.verticalCenter: parent.verticalCenter
+                text: "WORKSPACE"
                 opacity: host.workspaceUnlocked ? 1 : 0
-                color: host.secondaryTextColor
-                font.pixelSize: 10
-                font.weight: Font.Bold
-                font.letterSpacing: 1.2
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: 300
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
-                    }
-                }
+                color: Theme.overlay0
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sp(10.5)
+                font.weight: Font.DemiBold
+                font.letterSpacing: 0.9
+                Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
             }
         }
 
@@ -113,7 +157,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             model: host.navigationItems
-            spacing: 8
+            spacing: Theme.s(4)
             interactive: contentHeight > height
             acceptedButtons: Qt.NoButton
             PageWheelHandler { scroller: navigationList }
@@ -122,40 +166,14 @@ Rectangle {
 
             add: Transition {
                 ParallelAnimation {
-                    NumberAnimation {
-                        property: "opacity"
-                        from: 0
-                        to: 1
-                        duration: 300
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
-                    }
-                    NumberAnimation {
-                        property: "x"
-                        from: -16
-                        to: 0
-                        duration: 360
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
-                    }
+                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200; easing.type: Easing.OutCubic }
+                    NumberAnimation { property: "x"; from: -8; to: 0; duration: 200; easing.type: Easing.OutCubic }
                 }
             }
             remove: Transition {
                 ParallelAnimation {
-                    NumberAnimation {
-                        property: "opacity"
-                        to: 0
-                        duration: 150
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: [0.3, 0.0, 0.8, 0.15, 1.0, 1.0]
-                    }
-                    NumberAnimation {
-                        property: "x"
-                        to: -10
-                        duration: 180
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: [0.3, 0.0, 0.8, 0.15, 1.0, 1.0]
-                    }
+                    NumberAnimation { property: "opacity"; to: 0; duration: 150; easing.type: Easing.OutCubic }
+                    NumberAnimation { property: "x"; to: -8; duration: 150; easing.type: Easing.OutCubic }
                 }
             }
 
@@ -167,143 +185,130 @@ Rectangle {
             delegate: Item {
                 required property int index
                 required property var modelData
+                readonly property bool isActive: host.activeRoute === modelData.route
                 width: navigationList.width
-                height: 68
-                opacity: 0
-                transform: Translate { id: navigationEntryOffset; x: -12 }
+                height: Theme.s(50)
 
-                SequentialAnimation on opacity {
-                    running: true
-                    PauseAnimation { duration: index * 45 }
+                property real activeProgress: isActive ? 1.0 : 0.0
+                property real hoverProgress: !isActive && navMouse.containsMouse && !navPill.suppressHoverUntilExit ? 1.0 : 0.0
+                property real pressProgress: navMouse.pressed ? 1.0 : 0.0
+
+                Behavior on activeProgress {
                     NumberAnimation {
-                        from: 0
-                        to: 1
-                        duration: 280
+                        duration: 190
                         easing.type: Easing.BezierSpline
-                        easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
+                        easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
                     }
                 }
-                SequentialAnimation {
-                    running: true
-                    PauseAnimation { duration: index * 45 }
+                Behavior on hoverProgress {
                     NumberAnimation {
-                        target: navigationEntryOffset
-                        property: "x"
-                        from: -12
-                        to: 0
-                        duration: 340
+                        duration: 155
                         easing.type: Easing.BezierSpline
-                        easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
+                        easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
+                    }
+                }
+                Behavior on pressProgress {
+                    NumberAnimation {
+                        duration: 115
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
                     }
                 }
 
                 Rectangle {
                     id: navPill
                     anchors.fill: parent
-                    radius: 20
+                    radius: Theme.s(12)
+                    antialiasing: true
                     color: "transparent"
-                    scale: navMouse.pressed ? 0.985 : 1
+                    scale: 1.0 - pressProgress * 0.018
                     transformOrigin: Item.Center
-                    // A selected row becomes inactive while the pointer is
-                    // still resting on it after navigation. Suppress that
-                    // synthetic hover until the pointer actually exits;
-                    // otherwise it appears as the old tab flashing dark.
                     property bool suppressHoverUntilExit: false
 
-                    Behavior on scale {
-                        NumberAnimation {
-                            duration: 240
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
-                        }
-                    }
-
+                    // Active M3 Tonal Capsule
                     Rectangle {
                         anchors.fill: parent
                         radius: navPill.radius
-                        color: host.primaryContainer
-                        opacity: host.activeRoute === modelData.route ? 1 : 0
-                        Behavior on opacity {
-                            NumberAnimation {
-                                duration: 260
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: [0.2, 0.0, 0.0, 1.0, 1.0, 1.0]
-                            }
-                        }
+                        color: Theme.accentContainer
+                        opacity: activeProgress
+                        border.width: activeProgress > 0.05 ? 1 : 0
+                        border.color: Theme.withAlpha(Theme.accent, Theme.dark ? 0.32 : 0.22)
                     }
 
+                    // Expanding pill accent bar on left edge
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.leftMargin: Theme.s(4)
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Theme.s(3)
+                        height: Theme.s(20) * activeProgress
+                        radius: width / 2
+                        color: Theme.accent
+                        opacity: activeProgress
+                    }
+
+                    // Hover state layer (8%)
                     Rectangle {
                         anchors.fill: parent
                         radius: navPill.radius
-                        color: host.hoverColor
-                        opacity: host.activeRoute !== modelData.route
-                                 && navMouse.containsMouse
-                                 && !navPill.suppressHoverUntilExit ? 1 : 0
-                        Behavior on opacity {
-                            NumberAnimation {
-                                duration: 220
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: [0.2, 0.0, 0.0, 1.0, 1.0, 1.0]
-                            }
-                        }
+                        color: Theme.text
+                        opacity: hoverProgress * 0.07 + pressProgress * 0.05
                     }
 
                     RippleEffect {
                         id: navRipple
                         anchors.fill: parent
-                        rippleColor: host.primaryColor
-                        peakOpacity: 0.0
+                        rippleColor: Theme.accent
+                        peakOpacity: 0.14
                         cornerRadius: navPill.radius
                     }
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 16
-                        anchors.rightMargin: 16
-                        spacing: 14
+                        anchors.leftMargin: Theme.s(12)
+                        anchors.rightMargin: Theme.s(10)
+                        spacing: Theme.s(10)
 
+                        // Icon capsule
                         Rectangle {
-                            Layout.preferredWidth: 40
-                            Layout.preferredHeight: 40
-                            radius: 13
-                            color: host.activeRoute === modelData.route
-                                   ? host.selectedIconColor : host.surfaceVariant
+                            Layout.preferredWidth: Theme.s(32)
+                            Layout.preferredHeight: Theme.s(32)
+                            radius: Theme.s(9)
+                            antialiasing: true
+                            color: isActive ? Theme.accent : Theme.surface0
 
                             Behavior on color {
-                                ColorAnimation {
-                                    duration: 260
-                                    easing.type: Easing.BezierSpline
-                                    easing.bezierCurve: [0.2, 0.0, 0.0, 1.0, 1.0, 1.0]
-                                }
+                                ColorAnimation { duration: 190; easing.type: Easing.OutCubic }
                             }
 
                             Text {
                                 anchors.centerIn: parent
                                 text: modelData.icon
-                                color: host.activeRoute === modelData.route
-                                       ? host.primaryContainerText : host.secondaryTextColor
-                                font.pixelSize: 20
+                                color: isActive ? Theme.onAccent : Theme.subtext0
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sp(15)
                                 font.weight: Font.DemiBold
                             }
                         }
 
                         ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: 1
+                            spacing: 0
                             Text {
                                 Layout.fillWidth: true
                                 text: modelData.label
-                                color: host.activeRoute === modelData.route
-                                       ? host.primaryContainerText : host.textColor
-                                font.pixelSize: 14
-                                font.weight: Font.DemiBold
+                                color: isActive ? Theme.onAccentContainer : Theme.text
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sp(13)
+                                font.weight: isActive ? Font.DemiBold : Font.Medium
                                 elide: Text.ElideRight
                             }
                             Text {
                                 Layout.fillWidth: true
                                 text: modelData.description
-                                color: host.secondaryTextColor
-                                font.pixelSize: 11
+                                color: isActive ? Theme.accentMutedText : Theme.subtext0
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.sp(11)
                                 elide: Text.ElideRight
                             }
                         }
@@ -329,47 +334,107 @@ Rectangle {
             }
         }
 
+        // Bottom quick-theme row (Section 3.3A: quick light/dark toggle in rail footer)
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.s(6)
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Theme.s(32)
+                radius: Theme.s(10)
+                color: themeQuickMouse.containsMouse ? Theme.surface0 : Theme.mantle
+                border.width: 1
+                border.color: Theme.divider
+                Behavior on color { ColorAnimation { duration: 155; easing.type: Easing.OutCubic } }
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.s(10)
+                    anchors.rightMargin: Theme.s(10)
+                    spacing: Theme.s(6)
+                    Text {
+                        text: Theme.dark ? "☾" : "☀"
+                        color: Theme.accent
+                        font.pixelSize: Theme.sp(13)
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: Theme.flavor.charAt(0).toUpperCase() + Theme.flavor.slice(1)
+                        color: Theme.text
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.sp(12)
+                        font.weight: Font.Medium
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        text: Theme.dark ? "Light" : "Dark"
+                        color: Theme.overlay0
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.sp(11)
+                    }
+                }
+
+                MouseArea {
+                    id: themeQuickMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: host.applyThemeTransition(function() {
+                        AppSettings.darkTheme = !Theme.dark
+                    })
+                }
+            }
+        }
+
+        // Session summary card in mantle (Tier 2)
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: host.hasSelectedProcess ? 148 : 94
-            radius: 24
-            color: host.hasSelectedProcess ? host.surfaceColor : host.surfaceVariant
-            border.width: host.hasSelectedProcess ? 1 : 0
-            border.color: host.outlineVariantColor
+            Layout.preferredHeight: host.hasSelectedProcess ? Theme.s(118) : Theme.s(74)
+            radius: Theme.s(12)
+            antialiasing: true
+            color: Theme.mantle
+            border.width: 1
+            border.color: host.hasSelectedProcess
+                          ? Theme.withAlpha(Theme.accent, 0.35)
+                          : Theme.divider
 
             Behavior on Layout.preferredHeight {
                 NumberAnimation {
-                    duration: 360
+                    duration: 220
                     easing.type: Easing.BezierSpline
-                    easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
+                    easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
                 }
             }
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 18
-                spacing: 7
+                anchors.margins: Theme.s(12)
+                spacing: Theme.s(6)
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 7
+                    spacing: Theme.s(6)
                     Rectangle {
-                        Layout.preferredWidth: 8
-                        Layout.preferredHeight: 8
-                        radius: 4
-                        color: OverlayManager.rendererActive ? "#20853B"
-                              : (OverlayManager.attached || OverlayManager.busy
-                                 ? "#B77900"
-                                 : (host.hasSelectedProcess ? host.primaryColor : "#79747E"))
+                        Layout.preferredWidth: Theme.s(7)
+                        Layout.preferredHeight: Theme.s(7)
+                        radius: width / 2
+                        color: OverlayManager.rendererActive ? Theme.green
+                               : (OverlayManager.attached || OverlayManager.busy
+                                  ? Theme.yellow
+                                  : (host.hasSelectedProcess ? Theme.accent : Theme.overlay0))
                     }
                     Text {
                         Layout.fillWidth: true
                         text: OverlayManager.rendererActive ? "OVERLAY LIVE"
                               : (OverlayManager.attached ? "AGENT READY"
                                  : (OverlayManager.busy ? "ATTACHING"
-                                    : (host.hasSelectedProcess ? "PROCESS SELECTED" : "READY TO SCAN")))
-                        color: OverlayManager.rendererActive ? "#155724" : host.secondaryTextColor
-                        font.pixelSize: 10
+                                    : (host.hasSelectedProcess ? "SELECTED" : "IDLE")))
+                        color: OverlayManager.rendererActive ? Theme.green
+                               : (OverlayManager.attached || OverlayManager.busy
+                                  ? Theme.yellow : Theme.subtext0)
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.sp(10)
                         font.weight: Font.Bold
                         font.letterSpacing: 0.7
                     }
@@ -379,9 +444,10 @@ Rectangle {
                     Layout.fillWidth: true
                     text: host.hasSelectedProcess
                           ? host.activeTargetTitle
-                          : "Select a Java process to unlock its tools."
-                    color: host.textColor
-                    font.pixelSize: host.hasSelectedProcess ? 14 : 12
+                          : "Select a Java process to begin."
+                    color: Theme.text
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sp(host.hasSelectedProcess ? 12.5 : 11.5)
                     font.weight: host.hasSelectedProcess ? Font.DemiBold : Font.Normal
                     elide: Text.ElideRight
                 }
@@ -389,27 +455,24 @@ Rectangle {
                 RowLayout {
                     Layout.fillWidth: true
                     visible: host.hasSelectedProcess
+                    spacing: Theme.s(4)
                     Text {
                         Layout.fillWidth: true
                         text: "PID " + host.activeTargetPid
-                        color: host.secondaryTextColor
-                        font.pixelSize: 11
+                        color: Theme.overlay0
+                        font.family: Theme.monoFontFamily
+                        font.pixelSize: Theme.sp(11)
                     }
                     MaterialButton {
-                        Layout.preferredWidth: 116
-                        Layout.preferredHeight: 36
-                        text: host.injectionInProgress ? "Cancel Attach"
-                              : (host.sessionAvailable ? (host.browsingProcesses ? "Return" : "Browse processes") : "Clear Selection")
-                        filled: false
-                        foregroundColor: host.primaryColor
-                        outlineColor: "transparent"
+                        compact: true
+                        variant: host.injectionInProgress ? "tonal_danger" : "tonal"
+                        text: host.injectionInProgress ? "Cancel"
+                              : (host.sessionAvailable ? (host.browsingProcesses ? "Return" : "Browse") : "Clear")
                         onClicked: {
                             if (host.injectionInProgress) navigationRail.cancelAttachRequested()
                             else if (host.sessionAvailable) {
-                                if (host.browsingProcesses)
-                                    navigationRail.returnRequested()
-                                else
-                                    navigationRail.browseRequested()
+                                if (host.browsingProcesses) navigationRail.returnRequested()
+                                else navigationRail.browseRequested()
                             } else {
                                 if (OverlayManager.busy) navigationRail.cancelAttachRequested()
                                 else navigationRail.clearSelectionRequested()
@@ -421,23 +484,14 @@ Rectangle {
         }
     }
 
-    Rectangle {
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        width: 1
-        color: host.outlineVariantColor
-    }
-
-    // A 12 px hit area straddles the visual divider, so the resize target
-    // remains easy to acquire without making the divider look heavy.
+    // Smooth resize handle straddling the rail right edge
     MouseArea {
         id: navigationResizeHandle
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.right: parent.right
-        anchors.rightMargin: -6
-        width: 12
+        anchors.rightMargin: -5
+        width: 10
         z: 20
         hoverEnabled: true
         cursorShape: Qt.SizeHorCursor
@@ -451,8 +505,7 @@ Rectangle {
             pressPaneWidth = host.navigationPaneWidth
         }
         onPositionChanged: function(mouse) {
-            if (!pressed)
-                return
+            if (!pressed) return
             const windowX = mapToItem(host.contentItem, mouse.x, mouse.y).x
             navigationRail.paneWidthRequested(Math.max(
                         host.minimumNavigationPaneWidth,
@@ -464,27 +517,22 @@ Rectangle {
         onDoubleClicked: navigationRail.paneWidthRequested(host.defaultNavigationPaneWidth)
 
         ToolTip.visible: containsMouse
-        ToolTip.delay: 500
+        ToolTip.delay: 450
         ToolTip.text: "Drag to resize · Double-click to reset"
 
         Rectangle {
             anchors.centerIn: parent
-            width: navigationResizeHandle.pressed ? 4 : 3
-            height: navigationResizeHandle.containsMouse ? 52 : 36
+            width: navigationResizeHandle.pressed ? 3 : 2
+            height: navigationResizeHandle.containsMouse ? 44 : 24
             radius: width / 2
-            color: navigationResizeHandle.containsMouse
-                   ? host.primaryColor : host.outlineColor
+            color: navigationResizeHandle.containsMouse ? Theme.accent : Theme.divider
             opacity: navigationResizeHandle.containsMouse ? 0.9 : 0.45
 
             Behavior on height {
-                NumberAnimation {
-                    duration: 260
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
-                }
+                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
             }
-            Behavior on color { ColorAnimation { duration: 160 } }
-            Behavior on opacity { NumberAnimation { duration: 160 } }
+            Behavior on color { ColorAnimation { duration: 155; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: 155; easing.type: Easing.OutCubic } }
         }
     }
 }

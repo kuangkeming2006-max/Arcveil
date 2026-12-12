@@ -56,6 +56,8 @@ qt_add_executable(MinecraftOverlayManager
     src/ApiKeyStore.cpp
     src/AppSettings.h
     src/AppSettings.cpp
+    src/ThemeManager.h
+    src/ThemeManager.cpp
     src/HotkeyCaptureService.h
     src/HotkeyCaptureService.cpp
     src/BlacklistService.h
@@ -127,6 +129,11 @@ qt_add_resources(MinecraftOverlayManager "qml_resources"
         qml/Startup.qml
         qml/ProcessCard.qml
         qml/MaterialButton.qml
+        qml/M3Switch.qml
+        qml/M3CheckBox.qml
+        qml/M3SegmentedControl.qml
+        qml/CanvasBackdrop.qml
+        qml/HeroTypewriter.qml
         qml/RippleEffect.qml
         qml/HypixelStatsCard.qml
         qml/PlayerStatusPage.qml

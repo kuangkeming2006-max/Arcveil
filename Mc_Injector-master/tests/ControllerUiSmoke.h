@@ -192,10 +192,11 @@ private:
     bool capture(const QString& name) {
         auto* glyph=find(m_window->contentItem(),"aboutBrandGlyph");
         const QColor expected=m_window->property("darkTheme").toBool()
-            ? QColor("#24163E") : QColor("#FFFFFF");
-        qInfo()<<"Theme foreground:"<<m_window->property("primaryForegroundColor")
+            ? QColor("#11111B") : QColor("#FFFFFF");
+        const QColor windowFg=m_window->property("primaryForegroundColor").value<QColor>();
+        qInfo()<<"Theme foreground:"<<windowFg
                <<"glyph:"<<(glyph?glyph->property("color"):QVariant{});
-        if(!glyph||glyph->property("color").value<QColor>()!=expected) return false;
+        if(!glyph||windowFg!=expected||glyph->property("color").value<QColor>()!=expected) return false;
         const QString path=qEnvironmentVariable("ARCVEIL_TEST_SCREENSHOTS");
         if(path.isEmpty()) return true;
         return QDir().mkpath(path)&&m_window->grabWindow().save(path+"/"+name+".png");

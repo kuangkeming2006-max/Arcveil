@@ -153,3 +153,9 @@ on the modern Adapter. WGL hook and controller D3D11 remain unchanged.
 CoreProfileRendererTests runs real WGL core rendering; OpenGlJvmSmoke optionally
 uses `-CoreProfile -FixturePath -MappingPack` for a private modern JVM. Neither
 test is real Minecraft render-pipeline verification.
+
+## v57.0 M3 × Catppuccin in-game GUI optimization
+
+- Added pure-C++ `P/agent/ui/CatppuccinTheme.h` implementing the 4 Catppuccin base flavors (`Latte`, `Warm`, `Frappé`, `Mocha`), 8 balanced preset accents + Material You HSL seed clamping, `+45°` derived `tertiary` tonal containers, deterministic FNV-1a 8-color avatar pairs, and continuous `mixPalettes()` interpolation without changing `FEATURE_STATE_V3` IPC positional fields.
+- Upgraded `P/agent/ui/AnimatedWidgets.h/.cpp` with `0.5px` inset anti-aliased borders, clipped radial M3 click ripples (`260ms OutCubic`), `M3CheckBox` with progressive vector checkmark, `M3Switch` (`44×24px` pill + `14→18px` thumb + inner vector checkmark), `M3SegmentedControl` with smoothly sliding tonal capsule, 3-state `InputText`/`BeginCombo`, and tonal `SliderInt` value badges.
+- Updated `ClickGui.cpp` to desktop `16px` outer shell radius, 4-tier Catppuccin surfaces, vertex-interpolated `Ambient` / `Dots` / `Solid` canvas backdrop textures, Catppuccin-harmonized floating Search Island, and a full Theme & Material You studio inside the Interface page; harmonized `overlay_renderer_toasts.cpp`, `overlay_renderer_ime.cpp`, and `overlay_renderer_blacklist.cpp` to Catppuccin Mocha surfaces and `12-14px` radii.

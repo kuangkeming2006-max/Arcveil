@@ -162,31 +162,30 @@ void OverlayRenderer::renderImeOverlay(const float deltaSeconds,
         ImGui::PopStyleVar();
     }
     const ImVec2 maximum(minimum.x + width, minimum.y + height);
-    const int alpha = static_cast<int>(238.0F * eased);
-    draw->AddRectFilled(ImVec2(minimum.x - 5.0F * uiScale,
-                              minimum.y + 8.0F * uiScale),
-                        ImVec2(maximum.x + 5.0F * uiScale,
-                              maximum.y + 12.0F * uiScale),
-                        IM_COL32(0, 0, 0, static_cast<int>(54.0F * eased)),
-                        20.0F * uiScale);
-    draw->AddRectFilled(minimum, maximum,
-        IM_COL32(20, 21, 28, alpha), 18.0F * uiScale);
-    draw->AddRectFilled(minimum,
-        ImVec2(minimum.x + 5.0F * uiScale, maximum.y),
-        IM_COL32(114, 224, 210, static_cast<int>(255.0F * eased)),
-        18.0F * uiScale, ImDrawFlags_RoundCornersLeft);
+    const int alpha = static_cast<int>(242.0F * eased);
+    const float imeR = 12.0F * uiScale;
+    // Catppuccin Mocha mantle (#181825) + 1px divider (#313244) + Teal accent (#94e2d5)
+    draw->AddRectFilled(minimum, maximum, IM_COL32(24, 24, 37, alpha), imeR);
+    const float imeInset = 0.5F * uiScale + 0.25F;
+    draw->AddRect(ImVec2(minimum.x + imeInset, minimum.y + imeInset),
+                  ImVec2(maximum.x - imeInset, maximum.y - imeInset),
+                  IM_COL32(49, 50, 68, alpha), std::max(1.0F, imeR - imeInset), 0, std::max(1.0F, uiScale));
+    draw->AddRectFilled(ImVec2(minimum.x + 6.0F * uiScale, minimum.y + 12.0F * uiScale),
+                        ImVec2(minimum.x + 9.5F * uiScale, maximum.y - 12.0F * uiScale),
+                        IM_COL32(148, 226, 213, static_cast<int>(255.0F * eased)),
+                        2.0F * uiScale);
     ImFont* const font = m_imeFont != nullptr ? m_imeFont : ImGui::GetFont();
     const float fontSize = (m_imeFont != nullptr ? 22.0F : ImGui::GetFontSize()) *
         uiScale;
     draw->AddText(font, fontSize * 0.70F,
         ImVec2(minimum.x + 22.0F * uiScale, minimum.y + 12.0F * uiScale),
-        IM_COL32(174, 180, 194, static_cast<int>(255.0F * eased)),
+        IM_COL32(166, 173, 200, static_cast<int>(255.0F * eased)),
         nameUtf8[0U] != '\0' ? nameUtf8.data() : "Input method");
     if (compositionUtf8[0U] != '\0') {
         draw->AddText(font, fontSize,
             ImVec2(minimum.x + 22.0F * uiScale,
                    minimum.y + 34.0F * uiScale),
-            IM_COL32(248, 249, 252, static_cast<int>(255.0F * eased)),
+            IM_COL32(205, 214, 244, static_cast<int>(255.0F * eased)),
             compositionUtf8.data());
     }
     if (candidateCount != 0U) {
@@ -200,8 +199,8 @@ void OverlayRenderer::renderImeOverlay(const float deltaSeconds,
                 draw->AddRectFilled(ImVec2(left, top + 2.0F * uiScale),
                     ImVec2(left + cellWidth - 4.0F * uiScale,
                            maximum.y - 5.0F * uiScale),
-                    IM_COL32(55, 184, 170, static_cast<int>(105.0F * eased)),
-                    9.0F * uiScale);
+                    IM_COL32(148, 226, 213, static_cast<int>(52.0F * eased)),
+                    8.0F * uiScale);
             }
             char numbered[224]{};
             std::snprintf(numbered, sizeof(numbered), "%u %s",
@@ -210,7 +209,9 @@ void OverlayRenderer::renderImeOverlay(const float deltaSeconds,
                 ImVec2(left + cellWidth - 4.0F * uiScale, maximum.y), true);
             draw->AddText(font, fontSize * 0.76F,
                 ImVec2(left + 7.0F * uiScale, top + 8.0F * uiScale),
-                IM_COL32(236, 239, 244, static_cast<int>(255.0F * eased)),
+                index == candidateSelection
+                    ? IM_COL32(148, 226, 213, static_cast<int>(255.0F * eased))
+                    : IM_COL32(205, 214, 244, static_cast<int>(255.0F * eased)),
                 numbered);
             draw->PopClipRect();
         }
