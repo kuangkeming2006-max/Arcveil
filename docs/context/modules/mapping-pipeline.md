@@ -463,3 +463,13 @@ Validation strength, tier sizes and successful silent UI behavior are retained.
 to the existing transaction log without changing Mapping/Agent Ready state.
 See [root causes](../V56_9_3_ROOT_CAUSES.md) and
 [validation](../../../Mc_Injector-master/tests/mapping/V56_9_3_VALIDATION.md).
+
+## v56.9.9 Lunar preview builds
+
+`Resolver.cpp::auditedLunarBrand` recognizes release builds and seven-character
+lowercase hex revisions on the canary and feature channels, optionally followed
+by the exact Forge suffix. A modified brand still requires strong Lunar evidence
+from the verified defining loader. Version, member and final checks are unchanged.
+The `lunar-forge-authored` scenario in `LiveMappingSmoke.cpp` checks independent
+SRG validation on each attach. The default repeated cache scenario still requires
+a hit. See [validation](../../../Mc_Injector-master/tests/mapping/V56_9_9_VALIDATION.md).

@@ -262,7 +262,17 @@ for index, observed in enumerate(("lunarclient:v2.23.4-2642,fml,forge", "lunarcl
           identity["versionVerified"] and identity["mappingNamespace"] == "Notch", identity)
 for index, observed in enumerate(("lunarclient:v2.23.4-2642,fml,forge,unknown",
                                   "lunarclient:v2.23-2642,fml,forge",
-                                  "lunarclient:v2.23.4-2642,unknown")):
+                                  "lunarclient:v2.23.4-2642,unknown",
+                                  "lunarclient:653983/canary",
+                                  "lunarclient:65398350/canary",
+                                  "lunarclient:6104bdz/canary",
+                                  "lunarclient:6539835/canary,fml,forge,unknown",
+                                  "lunarclient:6539835/canary/extra",
+                                  "lunarclient:6539835/unknown",
+                                  "lunarclient:6104bd9/feature/",
+                                  "lunarclient:6104bd9/feature/../test",
+                                  "lunarclient:6104bd9/feature/name-",
+                                  "lunarclient:6104bd9/feature/" + "a" * 40)):
     raw = lunar_marker(legacy_raw, 1)
     raw["runtimeEvidence"][0].update(brand="modified", brandObserved=observed)
     name = f"unaudited-lunar-brand-{index}"
@@ -300,6 +310,49 @@ def detection_only(raw, extra_anchor=None):
         result["runtimeEvidence"].append(receipt)
     return result
 
+
+# Lunar Forge reports both anchors from the same loader in its initial capture.
+# The channel/hash must not authorize a mapping or supply a Minecraft version.
+def lunar_preview(observed, *, minimal=True):
+    raw = metadata(legacy, dictionary(legacy, "Lunar", "-srg"), brand="modified",
+                   launch=[{"family": "Lunar", "confidence": 250, "loader": 1},
+                           {"family": "Forge", "confidence": 200, "loader": 1}])
+    raw["runtimeEvidence"][0].update(brandObserved=observed, versionSource="realms-shared-constants")
+    return detection_only(raw, "Lnet/minecraft/client/main/Main;") if minimal else raw
+
+
+canary = "lunarclient:6539835/canary,fml,forge"
+for index, observed in enumerate((canary, "lunarclient:6104bd9/feature/webosr-1-1,fml,forge",
+                                  "lunarclient:ab0d123/canary")):
+    name = f"lunar-preview-{index}"
+    snapshot = normalize(name, lunar_preview(observed))
+    identity, _ = identify(name, snapshot)
+    check(identity["family"] == "Lunar" and identity["minecraftVersion"] == "1.8.9" and
+          identity["versionVerified"] and Path(identity["selectedPack"]).resolve() == legacy_path, identity)
+    check(not authored(name, snapshot, legacy_path)["injectionReady"], identity)
+
+identity, _ = identify("preview-srg", normalize("preview-srg", lunar_preview(canary, minimal=False)))
+check(identity["family"] == "Lunar" and identity["mappingNamespace"] == "SRG", identity)
+
+for label, markers in (("missing", []), ("weak", [{"family": "Lunar", "confidence": 199, "loader": 1}]),
+                       ("unscoped", [{"family": "Lunar", "confidence": 250}])):
+    raw = lunar_preview(canary)
+    raw["launchEvidence"] = markers
+    name = f"lunar-preview-{label}"
+    identity, _ = identify(name, normalize(name, raw))
+    check(identity["family"] == "Unknown" and not identity["selectedPack"], identity)
+
+unverified = lunar_preview(canary)
+for item in unverified["runtimeEvidence"]:
+    item.update(version="", versionSource="")
+identity, _ = identify("preview-no-version", normalize("preview-no-version", unverified))
+check(not identity["versionVerified"] and not identity.get("runtimeBinding") and
+      not identity["selectedPack"] and not identity["minecraftVersion"], identity)
+
+conflicting = lunar_preview(canary)
+conflicting["runtimeEvidence"][1].update(brand="forge", brandObserved="fml,forge")
+identity, _ = identify("preview-mixed-brands", normalize("preview-mixed-brands", conflicting))
+check(identity["family"] == "Unknown" and not identity["selectedPack"], identity)
 
 minimal_modern = detection_only(modern_raw, "Lnet/minecraft/client/main/Main;")
 minimal_snapshot = normalize("minimal-modern-detection", minimal_modern)

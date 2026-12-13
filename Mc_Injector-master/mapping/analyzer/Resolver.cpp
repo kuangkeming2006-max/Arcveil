@@ -7,6 +7,7 @@
 #include <cctype>
 #include <set>
 #include <sstream>
+#include <string_view>
 namespace mcoverlay::mapping {
 const Json& contractsForPack(const Json& pack, const Json& contracts) {
     if (contracts.at("contractVersion").integer()==1) return contracts;
@@ -236,13 +237,30 @@ Json retargetPack(Json pack, const std::string &family) {
     return pack;
 }
 Json selectedPack(const Json& pack,const Json& provider,const Json& dictionary){auto result=pack;auto p=provider;p["dictionaries"]=Json::Array{dictionary};result["providers"]=Json::Array{p};return result;}
-bool auditedLunarBrand(std::string text) {
-    // Client release syntax only; never Minecraft version evidence.
-    constexpr std::string_view prefix="lunarclient:v",suffix=",fml,forge";
-    if(!text.starts_with(prefix) || text.size()>64)return false;
-    text.erase(0,prefix.size());
-    if(text.ends_with(suffix))text.resize(text.size()-suffix.size());
-    const auto dash=text.find('-');if(dash==std::string::npos)return false;
+bool lunarPreviewBuild(std::string_view build) {
+    // A seven-digit short commit followed by an observed channel.
+    constexpr std::string_view feature = "feature/";
+    if (build.find('/') != 7 ||
+        build.substr(0, 7).find_first_not_of("0123456789abcdef") != std::string_view::npos)
+        return false;
+    const auto channel = build.substr(8);
+    if (channel == "canary") return true;
+    if (!channel.starts_with(feature)) return false;
+    const auto name = channel.substr(feature.size());
+    return !name.empty() && name.front() != '-' && name.back() != '-' &&
+           name.find("--") == std::string_view::npos &&
+           name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-") == std::string_view::npos;
+}
+bool auditedLunarBrand(std::string_view text) {
+    // Client identity only. Both release and preview builds require a scoped marker.
+    constexpr std::string_view prefix = "lunarclient:", suffix = ",fml,forge";
+    if (!text.starts_with(prefix) || text.size() > 64) return false;
+    text.remove_prefix(prefix.size());
+    if (text.ends_with(suffix)) text.remove_suffix(suffix.size());
+    if (!text.starts_with('v')) return lunarPreviewBuild(text);
+    text.remove_prefix(1);
+    const auto dash = text.find('-');
+    if (dash == std::string_view::npos) return false;
     const auto release=text.substr(0,dash),build=text.substr(dash+1);
     if(build.empty() || build.size()>8 || !std::all_of(build.begin(),build.end(),[](unsigned char c){return c>='0'&&c<='9';}))return false;
     int parts=1,digits=0;
