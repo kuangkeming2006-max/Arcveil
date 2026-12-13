@@ -13,6 +13,7 @@
 #include "PlayerStatsService.h"
 #include "ApiKeyStore.h"
 #include "AppSettings.h"
+#include "ThemeManager.h"
 #include "SkinProfileService.h"
 #include "SkinCuboidGeometry.h"
 #include "HotkeyCaptureService.h"
@@ -43,12 +44,17 @@ struct ControllerServices {
     MappingProgressController mappingProgress;
     ApiKeyStore apiKeys;
     AppSettings appSettings;
+    ThemeManager themeManager;
     HypixelApiClient hypixelApi{&apiKeys};
     PlayerStatsService playerStatsService{&apiKeys};
     SkinProfileService skinProfile;
     HotkeyCaptureService hotkeyCapture;
     BlacklistService blacklistService;
     MediaSessionService mediaSession;
+    explicit ControllerServices(bool smokeTestMode)
+        : themeManager(&appSettings, smokeTestMode)
+    {
+    }
     static void configure(ControllerServices& services)
     {
         auto& processScanner = services.processScanner;
@@ -177,6 +183,8 @@ struct ControllerServices {
         qmlRegisterSingletonInstance("McOverlay", 1, 0,
                                      "AppSettings", &appSettings);
         qmlRegisterSingletonInstance("McOverlay", 1, 0,
+                                     "Theme", &services.themeManager);
+        qmlRegisterSingletonInstance("McOverlay", 1, 0,
                                      "SkinProfile", &skinProfile);
         qmlRegisterSingletonInstance("McOverlay", 1, 0,
                                      "Blacklist", &blacklistService);
@@ -232,10 +240,17 @@ int main(int argc, char *argv[])
         qmlErrors = true;
     });
     StartupLoader loader(engine, [&] {
-        services = std::make_unique<ControllerServices>();
+        services = std::make_unique<ControllerServices>(smokeTest);
         ControllerServices::configure(*services);
         if(smokeTest) services->appSettings.setDarkTheme(false);
     }, [&] {
+        if (auto* mainWin = loader.mainWindow()) {
+            services->themeManager.syncWindowChrome(mainWin);
+            QObject::connect(&services->themeManager, &ThemeManager::themeChanged,
+                             mainWin, [&services, mainWin] {
+                services->themeManager.syncWindowChrome(mainWin);
+            });
+        }
         // Defer scanning until the application itself can paint and respond.
         if (!smokeTest) QTimer::singleShot(0, &services->processScanner, &ProcessScanner::refresh);
         if (smokeTest) {

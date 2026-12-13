@@ -1,6 +1,6 @@
 #pragma once
 
 namespace arcveil::build {
-inline constexpr char internalVersion[] = "v56.9.9";
-inline constexpr char internalBuild[] = "v56.9.9-lunar-brand";
+inline constexpr char internalVersion[] = "v57.0.1";
+inline constexpr char internalBuild[] = "v57.0.1-ui-lunar";
 }

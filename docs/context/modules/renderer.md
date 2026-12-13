@@ -188,3 +188,13 @@ Regression validation compiles the historical world renderer and repaired world
 renderer against identical fixture inputs, then compares actual WGL draw results
 with Force off/on. Expected visibility is produced by the historical renderer,
 not derived from an aim policy helper. See V56_9_6_VALIDATION.md for results/limits.
+
+## v57.0 M3 × Catppuccin in-game GUI optimization
+
+- Added pure-C++ `P/agent/ui/CatppuccinTheme.h` implementing the 4 Catppuccin base flavors (`Latte`, `Warm`, `Frappé`, `Mocha`), 8 balanced preset accents + Material You HSL seed clamping, `+45°` derived `tertiary` tonal containers, deterministic FNV-1a 8-color avatar pairs, and continuous `mixPalettes()` interpolation without changing `FEATURE_STATE_V3` IPC positional fields.
+- Upgraded `P/agent/ui/AnimatedWidgets.h/.cpp` with `0.5px` inset anti-aliased borders, clipped radial M3 click ripples (`260ms OutCubic`), `M3CheckBox` with progressive vector checkmark, `M3Switch` (`44×24px` pill + `14→18px` thumb + inner vector checkmark), `M3SegmentedControl` with smoothly sliding tonal capsule, 3-state `InputText`/`BeginCombo`, and tonal `SliderInt` value badges.
+- Updated `ClickGui.cpp` to desktop `16px` outer shell radius, 4-tier Catppuccin surfaces, vertex-interpolated `Ambient` / `Dots` / `Solid` canvas backdrop textures, Catppuccin-harmonized floating Search Island, and a full Theme & Material You studio inside the Interface page; harmonized `overlay_renderer_toasts.cpp`, `overlay_renderer_ime.cpp`, and `overlay_renderer_blacklist.cpp` to Catppuccin Mocha surfaces and `12-14px` radii.
+
+v57.0.1 keeps the priority editor on page 23. Slot badges use the Catppuccin
+palette and a stable slot key. Card height still follows the animated priority
+list, including stacked controls on narrow layouts.

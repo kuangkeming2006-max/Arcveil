@@ -104,3 +104,10 @@ hides the window. Pause Automatic Matching / Resume Automatic Matching control
 future watch/retry, preserving the owner and accepted results; incomplete mapping
 shows "Attach waiting for mapping; resume to continue" and never authorizes injection.
 Mapping Console consumes transaction/cache/reference/transport JSONL reasons.
+
+## v57.0 M3 × Catppuccin UI optimization
+
+- Added global `Theme` singleton (`P/src/ThemeManager.h/.cpp`) backed by persisted `AppSettings` (`themeFlavor`, `accentPreset`, `customSeedColor`, `uiScale`, `canvasTexture`) while retaining bidirectional `darkTheme` compatibility.
+- Implements all 4 Catppuccin base flavors (`Latte`, `Warm`, `Frappé`, `Mocha`), 8 balanced preset accents + Material You HSL custom seed color, `+45°` derived `tertiary` containers, 4-step UI scaling (`90%`/`100%`/`115%`/`130%`), deterministic SHA-256 avatar colors, optional canvas micro-texture (`solid`/`dots`/`ambient`), high-DPI snapshot theme crossfade (`220ms OutCubic`), and native Windows DWM titlebar synchronization (`DwmSetWindowAttribute`) on `main.qml` and `MappingProgressWindow.qml`.
+- Added reusable M3 QML primitives registered in `qml_resources`: `M3Switch.qml`, `M3CheckBox.qml`, `M3SegmentedControl.qml`, `CanvasBackdrop.qml`, and `HeroTypewriter.qml`; upgraded `MaterialButton`, `MaterialTextField`, `KeyCaptureButton`, `RippleEffect`, and all controller pages/dialogs to high-density desktop proportions (`12-14px` radii, `1px` dividers, `4px` grid, state layers, bidirectional `OutCubic` motion).
+- Preserved all existing test objectNames and contracts; `ControllerUiSmoke` checks Catppuccin `on_accent` (`#FFFFFF` Latte / `#11111B` Mocha) across all 40 phases.

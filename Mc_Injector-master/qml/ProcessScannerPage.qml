@@ -8,31 +8,59 @@ Item {
     required property var host
     required property real workspaceWidth
     signal attachRequested(int pid)
+
     id: scannerPage
+    property string queryText: ""
+    property int filterMode: 0 // 0 = All, 1 = Windowed
+
     ColumnLayout {
         anchors.fill: parent
-        anchors.leftMargin: 34
-        anchors.rightMargin: 24
-        anchors.topMargin: 28
-        spacing: 20
+        anchors.leftMargin: Theme.s(20)
+        anchors.rightMargin: Theme.s(20)
+        anchors.topMargin: Theme.s(18)
+        anchors.bottomMargin: Theme.s(14)
+        spacing: Theme.s(12)
 
+        // Compact high-density header bar
         RowLayout {
             Layout.fillWidth: true
-            spacing: 16
+            spacing: Theme.s(12)
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 4
-                Text {
-                    text: "Process scanner"
-                    color: host.textColor
-                    font.pixelSize: 32
-                    font.weight: Font.DemiBold
+                spacing: 2
+                RowLayout {
+                    spacing: Theme.s(8)
+                    Text {
+                        text: "Process scanner"
+                        color: Theme.text
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.sp(18)
+                        font.weight: Font.DemiBold
+                    }
+                    Rectangle {
+                        Layout.preferredHeight: Theme.s(20)
+                        Layout.preferredWidth: countBadgeText.implicitWidth + Theme.s(12)
+                        radius: Theme.s(5)
+                        color: Theme.surface0
+                        Text {
+                            id: countBadgeText
+                            anchors.centerIn: parent
+                            text: ProcessScanner.count + (ProcessScanner.count === 1 ? " JVM" : " JVMs")
+                            color: Theme.subtext0
+                            font.family: Theme.monoFontFamily
+                            font.pixelSize: Theme.sp(11)
+                            font.weight: Font.Medium
+                        }
+                    }
                 }
                 Text {
-                    text: "Choose a running Java or Minecraft window to host the overlay."
-                    color: host.secondaryTextColor
-                    font.pixelSize: 14
+                    text: "Select a running Java or Minecraft window to host the native overlay."
+                    color: Theme.subtext0
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sp(12.5)
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
                 }
             }
 
@@ -40,106 +68,129 @@ Item {
                 text: ProcessScanner.refreshing ? "Scanning…" : "Refresh"
                 objectName: "scanRefreshButton"
                 iconText: ProcessScanner.refreshing ? "" : "↻"
-                filled: false
-                foregroundColor: host.primaryColor
-                outlineColor: host.outlineColor
+                variant: "tonal"
                 enabled: !ProcessScanner.refreshing
                 onClicked: ProcessScanner.refresh()
             }
         }
 
+        // Compact filter & search toolbar
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.s(10)
+
+            MaterialTextField {
+                id: processFilterInput
+                Layout.fillWidth: true
+                searchMode: true
+                placeholderText: "Filter by window title, executable, or PID…"
+                onTextChanged: scannerPage.queryText = text.trim().toLowerCase()
+            }
+
+            M3SegmentedControl {
+                Layout.preferredWidth: Theme.s(176)
+                model: ["All", "Windowed"]
+                currentIndex: scannerPage.filterMode
+                onActivated: function(idx) { scannerPage.filterMode = idx }
+            }
+        }
+
+        // Animated collapsible scan feedback strip (strictly bidirectional)
         Item {
             Layout.fillWidth: true
-            Layout.preferredHeight: host.scanFeedbackVisible ? 40 : 0
+            Layout.preferredHeight: host.scanFeedbackVisible ? Theme.s(30) : 0
             opacity: host.scanFeedbackVisible ? 1 : 0
-            scale: host.scanFeedbackVisible ? 1 : 0.965
             clip: true
 
             Behavior on Layout.preferredHeight {
                 NumberAnimation {
-                    duration: 360
+                    duration: 220
                     easing.type: Easing.BezierSpline
-                    easing.bezierCurve: [0.34, 1.28, 0.64, 1.0, 1.0, 1.0]
+                    easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
                 }
             }
-            Behavior on opacity { NumberAnimation { duration: 210 } }
-            Behavior on scale {
-                NumberAnimation {
-                    duration: 330
-                    easing.type: Easing.OutBack
-                    easing.overshoot: 0.8
-                }
-            }
+            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
-            Column {
-                anchors.horizontalCenter: parent.horizontalCenter
-                spacing: 7
+            RowLayout {
+                anchors.fill: parent
+                spacing: Theme.s(12)
                 Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
                     text: ProcessScanner.statusMessage
-                    color: host.secondaryTextColor
-                    font.pixelSize: 12
+                    color: Theme.subtext0
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sp(12)
                     font.weight: Font.Medium
+                    elide: Text.ElideRight
                 }
                 ScanIndicator {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: Math.min(320, workspaceWidth * 0.42)
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: Theme.s(260)
                     running: ProcessScanner.refreshing
-                    color: host.primaryColor
+                    color: Theme.accent
                 }
+                Item { Layout.fillWidth: true }
             }
         }
 
+        // Process grid container in mantle (Tier 2)
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: 24
-            color: host.darkTheme ? "#15191F" : "#ECE6EF"
-            Behavior on color { ColorAnimation { duration: 280 } }
+            radius: Theme.s(12)
+            antialiasing: true
+            color: Theme.mantle
+            border.width: 1
+            border.color: Theme.divider
             clip: true
 
             WheelPage {
                 id: processGrid
                 anchors.fill: parent
-                anchors.margins: 18
+                anchors.margins: Theme.s(12)
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                property int columnCount: width >= 1080 ? 3 : (width >= 680 ? 2 : 1)
+                property int columnCount: width >= 980 ? 3 : (width >= 600 ? 2 : 1)
                 contentWidth: width
-                contentHeight: processCardLayout.implicitHeight + 16
+                contentHeight: processCardLayout.implicitHeight + Theme.s(12)
 
                 ScrollBar.vertical: ScrollBar {
                     policy: ScrollBar.AsNeeded
                 }
 
-                // GridView assumes one fixed cell height and would
-                // overlap a card after its full title expands.
-                // GridLayout keeps wide-screen columns while each
-                // row naturally adopts its tallest card.
                 GridLayout {
                     id: processCardLayout
-                    x: 8
-                    y: 8
-                    width: processGrid.width - 16
+                    x: Theme.s(4)
+                    y: Theme.s(4)
+                    width: processGrid.width - Theme.s(8)
                     columns: processGrid.columnCount
-                    columnSpacing: 18
-                    rowSpacing: 18
+                    columnSpacing: Theme.s(12)
+                    rowSpacing: Theme.s(12)
 
                     Repeater {
                         model: ProcessScanner
 
                         delegate: ProcessCard {
+                            readonly property bool matchesQuery: {
+                                if (scannerPage.filterMode === 1 && !model.hasWindow)
+                                    return false
+                                if (scannerPage.queryText.length === 0)
+                                    return true
+                                const hay = ((model.windowTitle || "") + " "
+                                             + (model.executableName || "") + " "
+                                             + (model.pid || "")).toLowerCase()
+                                return hay.indexOf(scannerPage.queryText) >= 0
+                            }
+                            visible: matchesQuery
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignTop
-                            Layout.preferredWidth: Math.floor(
-                                                       (processCardLayout.width
-                                                        - processCardLayout.columnSpacing
-                                                          * (processCardLayout.columns - 1))
-                                                       / processCardLayout.columns)
+                            Layout.preferredWidth: visible ? Math.floor(
+                                (processCardLayout.width
+                                 - processCardLayout.columnSpacing * (processCardLayout.columns - 1))
+                                / processCardLayout.columns) : 0
                             Layout.minimumWidth: Layout.preferredWidth
                             Layout.maximumWidth: Layout.preferredWidth
-                            Layout.preferredHeight: implicitHeight
-                            height: implicitHeight
+                            Layout.preferredHeight: visible ? implicitHeight : 0
+                            height: visible ? implicitHeight : 0
                             processPid: model.pid
                             executableName: model.executableName
                             executablePath: model.executablePath
@@ -147,7 +198,7 @@ Item {
                             memoryText: model.memoryText
                             hasWindow: model.hasWindow
                             selected: model.selected
-                            entryDelay: Math.min(index, 8) * 55
+                            entryDelay: Math.min(index, 8) * 35
                             primaryColor: host.primaryColor
                             surfaceColor: host.surfaceColor
                             textColor: host.textColor
@@ -161,37 +212,38 @@ Item {
                 }
             }
 
-            Column {
+            // Section 4.6 Empty state kinetic typewriter hero
+            ColumnLayout {
                 anchors.centerIn: parent
-                spacing: 12
+                spacing: Theme.s(10)
                 visible: ProcessScanner.count === 0 && !ProcessScanner.refreshing
 
-                Rectangle {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: 68
-                    height: 68
-                    radius: 24
-                    color: host.primaryContainer
-                    Text {
-                        anchors.centerIn: parent
-                        text: "J?"
-                        color: host.primaryContainerText
-                        font.pixelSize: 22
-                        font.weight: Font.Bold
-                    }
+                HeroTypewriter {
+                    Layout.alignment: Qt.AlignHCenter
+                    fontSize: Theme.s(22)
+                    phrases: [
+                        "No Java processes yet",
+                        "Launch Minecraft to scan",
+                        "Zero mod JARs required",
+                        "Verified mapping preflight"
+                    ]
                 }
+
                 Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: "No Java processes are running"
-                    color: host.textColor
-                    font.pixelSize: 18
-                    font.weight: Font.DemiBold
+                    Layout.alignment: Qt.AlignHCenter
+                    text: "Start Minecraft, then click Refresh to detect the JVM."
+                    color: Theme.subtext0
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sp(12.5)
                 }
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: "Start Minecraft, then refresh the scanner."
-                    color: host.secondaryTextColor
-                    font.pixelSize: 13
+
+                MaterialButton {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: Theme.s(4)
+                    text: "Scan again"
+                    iconText: "↻"
+                    variant: "tonal"
+                    onClicked: ProcessScanner.refresh()
                 }
             }
         }

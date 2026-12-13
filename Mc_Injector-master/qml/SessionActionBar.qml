@@ -4,46 +4,56 @@ import QtQuick.Layouts
 import QtQuick.Window
 import McOverlay 1.0
 
+// Compact bottom status & primary action bar integrated at the foot of the workspace card.
 Rectangle {
     required property var host
     signal attachRequested(int pid)
-    id: actionBar
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    height: 86
-    color: host.darkTheme ? "#171A20" : "#FDF8FF"
 
-    Behavior on color { ColorAnimation { duration: 320 } }
+    id: actionBar
+    height: Theme.s(58)
+    color: Theme.mantle
 
     Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
         height: 1
-        color: host.outlineVariantColor
+        color: Theme.divider
     }
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 34
-        anchors.rightMargin: 26
-        spacing: 14
+        anchors.leftMargin: Theme.s(20)
+        anchors.rightMargin: Theme.s(20)
+        spacing: Theme.s(12)
+
+        Rectangle {
+            Layout.preferredWidth: Theme.s(8)
+            Layout.preferredHeight: Theme.s(8)
+            radius: width / 2
+            color: OverlayManager.rendererActive ? Theme.green
+                   : (host.activeTargetPid !== 0 ? Theme.accent : Theme.overlay0)
+        }
 
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 2
+            spacing: 1
             Text {
                 text: host.activeTargetPid === 0
-                      ? "No process selected"
-                      : "Selected PID " + host.activeTargetPid
-                color: host.textColor
-                font.pixelSize: 14
+                      ? "No Java process selected"
+                      : "Target PID " + host.activeTargetPid + " · " + host.activeTargetTitle
+                color: Theme.text
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sp(13)
                 font.weight: Font.DemiBold
+                elide: Text.ElideRight
+                Layout.fillWidth: true
             }
             Text {
-                text: "Last scan: " + ProcessScanner.lastRefresh
-                color: host.secondaryTextColor
-                font.pixelSize: 11
+                text: "Last scan · " + ProcessScanner.lastRefresh
+                color: Theme.overlay0
+                font.family: Theme.monoFontFamily
+                font.pixelSize: Theme.sp(11)
             }
         }
 
@@ -54,9 +64,8 @@ Rectangle {
                 && host.sessionAvailable
             text: OverlayManager.busy ? "Attaching…" : "Attach native overlay"
             iconText: "↗"
-            containerColor: host.primaryColor
-            // The process card already owns Return. Keep the bottom bar
-            // for the one non-duplicate primary action only.
+            variant: "filled"
+            pill: true
             visible: host.activeRoute === "scanner"
                      && ProcessScanner.selectedPid !== 0 && !selectedIsSession
             enabled: !OverlayManager.busy

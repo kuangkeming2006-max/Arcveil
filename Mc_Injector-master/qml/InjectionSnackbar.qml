@@ -4,49 +4,55 @@ import QtQuick.Layouts
 import QtQuick.Window
 import McOverlay 1.0
 
+// Section 5.2: Snackbar with bidirectional 6px vertical float + opacity fade (200ms OutCubic)
 Popup {
     required property var host
     property alias closeTimer: snackbarCloseTimer
+
     Timer {
         id: snackbarCloseTimer
-        interval: 5600
+        interval: 5400
         repeat: false
         onTriggered: injectionSnackbar.close()
     }
+
     id: injectionSnackbar
     parent: Overlay.overlay
+    readonly property real targetY: parent.height - height - Theme.s(76)
     x: Math.round((parent.width - width) / 2)
-    y: parent.height - height - 104
-    width: Math.min(540, host.width - 56)
-    height: 82
+    y: targetY
+    width: Math.min(Theme.s(480), host.width - Theme.s(48))
+    height: Theme.s(60)
     padding: 0
     modal: false
     focus: false
     closePolicy: Popup.CloseOnEscape
 
     background: Rectangle {
-        radius: 18
-        color: "#322F35"
+        radius: Theme.s(12)
+        antialiasing: true
+        color: Theme.dark ? Theme.surface0 : Theme.text
         border.width: 1
-        border.color: "#514D55"
+        border.color: Theme.dark ? Theme.divider : Theme.withAlpha(Theme.base, 0.14)
     }
 
     contentItem: RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 18
-        anchors.rightMargin: 10
-        spacing: 12
+        anchors.leftMargin: Theme.s(14)
+        anchors.rightMargin: Theme.s(10)
+        spacing: Theme.s(12)
 
         Rectangle {
-            Layout.preferredWidth: 38
-            Layout.preferredHeight: 38
-            radius: 13
-            color: "#C9F8D1"
+            Layout.preferredWidth: Theme.s(30)
+            Layout.preferredHeight: Theme.s(30)
+            radius: Theme.s(8)
+            color: Theme.greenContainer
             Text {
                 anchors.centerIn: parent
                 text: "✓"
-                color: "#155724"
-                font.pixelSize: 19
+                color: Theme.onGreenContainer
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sp(15)
                 font.weight: Font.Bold
             }
         }
@@ -57,28 +63,28 @@ Popup {
             Text {
                 Layout.fillWidth: true
                 text: "Injection complete"
-                color: "#FFFBFE"
-                font.pixelSize: 14
+                color: Theme.dark ? Theme.text : Theme.base
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sp(13)
                 font.weight: Font.DemiBold
             }
             Text {
                 Layout.fillWidth: true
-                text: "Native overlay is active · "
+                text: "Overlay active · Press "
                       + host.menuHotkeyLabel(OverlayManager.menuHotkey)
-                      + " opens Click GUI"
-                color: "#D0C8D1"
-                font.pixelSize: 11
+                      + " for Click GUI"
+                color: Theme.dark ? Theme.subtext0 : Theme.withAlpha(Theme.base, 0.78)
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sp(11.5)
                 elide: Text.ElideRight
             }
         }
 
         MaterialButton {
-            Layout.preferredWidth: 86
-            Layout.preferredHeight: 40
+            compact: true
+            variant: "ghost"
             text: "Dismiss"
-            filled: false
-            foregroundColor: "#D0BCFF"
-            outlineColor: "transparent"
+            foregroundColor: Theme.dark ? Theme.accent : Theme.accentContainer
             onClicked: {
                 snackbarCloseTimer.stop()
                 injectionSnackbar.close()
@@ -92,17 +98,17 @@ Popup {
                 property: "opacity"
                 from: 0
                 to: 1
-                duration: 260
+                duration: 200
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
+                easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
             }
             NumberAnimation {
-                property: "scale"
-                from: 0.92
-                to: 1
-                duration: 340
+                property: "y"
+                from: injectionSnackbar.targetY + 6
+                to: injectionSnackbar.targetY
+                duration: 200
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
+                easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
             }
         }
     }
@@ -113,17 +119,17 @@ Popup {
                 property: "opacity"
                 from: 1
                 to: 0
-                duration: 180
+                duration: 200
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: [0.3, 0.0, 0.8, 0.15, 1.0, 1.0]
+                easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
             }
             NumberAnimation {
-                property: "scale"
-                from: 1
-                to: 0.96
-                duration: 180
+                property: "y"
+                from: injectionSnackbar.targetY
+                to: injectionSnackbar.targetY + 6
+                duration: 200
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: [0.3, 0.0, 0.8, 0.15, 1.0, 1.0]
+                easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
             }
         }
     }

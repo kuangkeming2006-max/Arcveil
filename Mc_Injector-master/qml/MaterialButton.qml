@@ -1,27 +1,73 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import McOverlay 1.0
 
+// Section 4.2: Material Design 3 Button Family
+// Variants: "filled" | "tonal" | "surface" | "outlined" | "ghost" | "tonal_danger" | "" (legacy filled prop)
+// Desktop height ladder: compact (28px) / standard (34px) / prominent (40px)
 Item {
     id: root
 
     property string text: "Button"
     property string iconText: ""
+    property string variant: ""
     property bool filled: true
     property bool compact: false
-    property color containerColor: "#6750A4"
-    property color foregroundColor: filled ? "#FFFFFF" : "#6750A4"
-    property color outlineColor: "#79747E"
+    property bool prominent: false
+    property bool pill: false
+    property color containerColor: Theme.accent
+    property color foregroundColor: filled ? Theme.onAccent : Theme.accent
+    property color outlineColor: Theme.divider
     property string toolTip: ""
     signal clicked()
 
-    implicitWidth: Math.max(compact ? 48 : 104, labelRow.implicitWidth + (compact ? 24 : 40))
-    implicitHeight: compact ? 42 : 48
+    readonly property string resolvedVariant: variant.length > 0
+                                              ? variant
+                                              : (filled ? "filled"
+                                                 : (outlineColor.a === 0 ? "ghost" : "outlined"))
+
+    readonly property color effectiveBg: {
+        if (resolvedVariant === "filled") return containerColor
+        if (resolvedVariant === "tonal") return Theme.accentContainer
+        if (resolvedVariant === "surface") return Theme.surface0
+        if (resolvedVariant === "tonal_danger") return Theme.redContainer
+        return "transparent"
+    }
+
+    readonly property color effectiveFg: {
+        if (variant.length > 0) {
+            if (resolvedVariant === "filled") return Theme.onAccent
+            if (resolvedVariant === "tonal") return Theme.onAccentContainer
+            if (resolvedVariant === "surface") return Theme.text
+            if (resolvedVariant === "outlined") return Theme.text
+            if (resolvedVariant === "ghost") return Theme.accent
+            if (resolvedVariant === "tonal_danger") return Theme.red
+        }
+        return foregroundColor
+    }
+
+    readonly property color effectiveBorder: {
+        if (root.activeFocus) return Theme.accent
+        if (resolvedVariant === "outlined")
+            return variant.length > 0 ? Theme.divider : outlineColor
+        if (resolvedVariant === "tonal_danger")
+            return Theme.withAlpha(Theme.red, 0.25)
+        if (resolvedVariant === "surface")
+            return Theme.divider
+        return "transparent"
+    }
+
+    readonly property real effectiveRadius: pill ? height / 2 : Theme.s(compact ? 8 : 10)
+    property real hoverProgress: buttonMouse.containsMouse && root.enabled ? 1.0 : 0.0
+    property real pressProgress: buttonMouse.pressed && root.enabled ? 1.0 : 0.0
+
+    implicitWidth: Math.max(Theme.s(compact ? 42 : 84),
+                            labelRow.implicitWidth + Theme.s(compact ? 20 : 28))
+    implicitHeight: Theme.s(compact ? 28 : (prominent ? 40 : 34))
     enabled: true
-    opacity: enabled ? 1 : 0.38
-    // Hover changes the surface, not layout bounds. Expansion used to clip
-    // neighbouring buttons and labels in compact toolbars.
-    scale: buttonMouse.pressed ? 0.98 : 1.0
+    opacity: enabled ? 1.0 : 0.38
+    scale: 1.0 - pressProgress * 0.02
     transformOrigin: Item.Center
     activeFocusOnTab: true
 
@@ -32,59 +78,57 @@ Item {
     Keys.onSpacePressed: if (enabled) clicked()
     Keys.onReturnPressed: if (enabled) clicked()
 
-    Behavior on scale {
+    Behavior on hoverProgress {
         NumberAnimation {
-            duration: 180
+            duration: 155
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
+            easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
         }
     }
-
-    Rectangle {
-        id: shadow
-        anchors.fill: container
-        anchors.topMargin: buttonMouse.containsMouse ? 5 : 3
-        anchors.leftMargin: 2
-        anchors.rightMargin: -2
-        anchors.bottomMargin: -3
-        radius: container.radius
-        color: "#18000000"
-        opacity: root.filled ? (buttonMouse.containsMouse ? 0.9 : 0.55) : 0
-
-        Behavior on anchors.topMargin { NumberAnimation { duration: 180 } }
-        Behavior on opacity { NumberAnimation { duration: 180 } }
+    Behavior on pressProgress {
+        NumberAnimation {
+            duration: 115
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
+        }
     }
 
     Rectangle {
         id: container
         anchors.fill: parent
-        radius: height / 2
-        color: root.filled
-               ? (buttonMouse.containsMouse ? Qt.lighter(root.containerColor, 1.08)
-                                            : root.containerColor)
-               : (buttonMouse.containsMouse ? "#126750A4" : "transparent")
-        border.width: root.activeFocus ? 2 : (root.filled ? 0 : 1)
-        border.color: root.activeFocus ? root.foregroundColor : root.outlineColor
+        radius: root.effectiveRadius
+        antialiasing: true
+        color: root.effectiveBg
+        border.width: root.activeFocus ? 1.5 : (root.effectiveBorder.a > 0.01 ? 1 : 0)
+        border.color: root.effectiveBorder
 
-        Behavior on color { ColorAnimation { duration: 160 } }
+        // M3 State Layer (Hover 8%, Pressed 14%) without mutating base color
+        Rectangle {
+            anchors.fill: parent
+            radius: container.radius
+            color: root.resolvedVariant === "filled" ? Theme.onAccent : root.effectiveFg
+            opacity: root.hoverProgress * 0.08 + root.pressProgress * 0.06
+        }
 
         RippleEffect {
             id: ripple
             anchors.fill: parent
-            rippleColor: root.filled ? "#FFFFFF" : root.foregroundColor
+            rippleColor: root.resolvedVariant === "filled" ? Theme.onAccent : root.effectiveFg
+            peakOpacity: 0.15
             cornerRadius: container.radius
         }
 
         RowLayout {
             id: labelRow
             anchors.centerIn: parent
-            spacing: 8
+            spacing: Theme.s(6)
 
             Text {
                 visible: root.iconText.length > 0
                 text: root.iconText
-                color: root.foregroundColor
-                font.pixelSize: root.compact ? 17 : 19
+                color: root.effectiveFg
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sp(root.compact ? 13 : 14.5)
                 font.weight: Font.DemiBold
                 Layout.alignment: Qt.AlignVCenter
             }
@@ -92,8 +136,9 @@ Item {
             Text {
                 visible: !root.compact || root.text.length > 0
                 text: root.text
-                color: root.foregroundColor
-                font.pixelSize: 14
+                color: root.effectiveFg
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sp(root.compact ? 12 : 13)
                 font.weight: Font.DemiBold
                 Layout.alignment: Qt.AlignVCenter
             }
@@ -115,5 +160,5 @@ Item {
 
     ToolTip.visible: toolTip.length > 0 && buttonMouse.containsMouse
     ToolTip.text: toolTip
-    ToolTip.delay: 650
+    ToolTip.delay: 550
 }

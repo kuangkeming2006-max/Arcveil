@@ -80,9 +80,9 @@ void OverlayRenderer::renderBlacklistAddDialog(RenderFrameContext& frame) noexce
         ImGui::SetNextWindowSize(modalSize, ImGuiCond_Always);
         ImGui::PushStyleVar(ImGuiStyleVar_Alpha, 1.0F);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
-                            ImVec2(22.0F * uiScale, 20.0F * uiScale));
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 18.0F * uiScale);
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0F);
+                            ImVec2(20.0F * uiScale, 18.0F * uiScale));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 14.0F * uiScale);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0F * uiScale);
         ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign,ImVec2(0.5F,0.5F));
         ImGui::PushStyleColor(ImGuiCol_WindowBg, guiSurface);
         ImGui::PushStyleColor(ImGuiCol_Text, guiText);

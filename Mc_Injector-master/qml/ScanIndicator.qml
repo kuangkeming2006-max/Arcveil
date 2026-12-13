@@ -1,23 +1,24 @@
 import QtQuick
+import McOverlay 1.0
 
 Item {
     id: root
     property bool running: false
-    property color color: "#6750A4"
-    implicitWidth: 240
-    implicitHeight: 5
+    property color color: Theme.accent
+    implicitWidth: Theme.s(220)
+    implicitHeight: Theme.s(4)
     clip: true
 
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: Qt.rgba(root.color.r, root.color.g, root.color.b, 0.16)
+        color: Theme.withAlpha(root.color, 0.16)
     }
 
     Rectangle {
         id: segment
         y: 0
-        width: Math.max(44, root.width * 0.34)
+        width: Math.max(Theme.s(40), root.width * 0.34)
         height: root.height
         radius: height / 2
         color: root.color
@@ -31,9 +32,9 @@ Item {
                 to: root.width
                 duration: 1050
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: [0.4, 0.0, 0.2, 1.0, 1.0, 1.0]
+                easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
             }
-            PauseAnimation { duration: 90 }
+            PauseAnimation { duration: 80 }
         }
     }
 
@@ -41,7 +42,7 @@ Item {
         anchors.fill: parent
         radius: height / 2
         color: root.color
-        opacity: root.running ? 0 : 0.18
-        Behavior on opacity { NumberAnimation { duration: 220 } }
+        opacity: root.running ? 0 : 0.22
+        Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
     }
 }

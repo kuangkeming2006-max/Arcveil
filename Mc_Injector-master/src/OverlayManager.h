@@ -561,7 +561,7 @@ private:
     int m_nametagSizeIndex = 1;
     int m_nametagPanelOpacity = 82;
     QString m_nametagPanelColor = QStringLiteral("#101218");
-    QString m_clickGuiAccentColor = QStringLiteral("#825DE8");
+    QString m_clickGuiAccentColor = QStringLiteral("#8839EF");
     bool m_bedThreatAlertsEnabled = true;
     bool m_bedDefensePanelEnabled = true;
     bool m_bedEspFilled = false;

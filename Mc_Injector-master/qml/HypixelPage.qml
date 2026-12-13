@@ -6,67 +6,86 @@ import McOverlay 1.0
 
 Item {
     required property var host
+
     WheelPage {
         anchors.fill: parent
         contentWidth: width
-        contentHeight: hypixelContent.implicitHeight + 68
+        contentHeight: hypixelContent.implicitHeight + Theme.s(40)
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
         ColumnLayout {
             id: hypixelContent
-            x: 34
-            y: 28
-            width: parent.width - 68
-            spacing: 18
+            x: Math.round((parent.width - width) / 2)
+            y: Theme.s(18)
+            width: Math.min(parent.width - Theme.s(40), 1040)
+            spacing: Theme.s(12)
 
-            Text {
-                text: "Hypixel"
-                color: host.textColor
-                font.pixelSize: 32
-                font.weight: Font.DemiBold
-            }
-            Text {
+            ColumnLayout {
                 Layout.fillWidth: true
-                text: "Bed Wars statistics queried asynchronously through the official Hypixel API"
-                color: host.secondaryTextColor
-                font.pixelSize: 14
-                wrapMode: Text.WordWrap
+                spacing: 2
+                Text {
+                    text: "Hypixel API"
+                    color: Theme.text
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sp(18)
+                    font.weight: Font.DemiBold
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: "Bed Wars statistics queried asynchronously through the official Hypixel API"
+                    color: Theme.subtext0
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sp(12.5)
+                    wrapMode: Text.WordWrap
+                }
             }
+
+            // Semantic match status strip (fully theme-aware in Latte/Warm/Frappe/Mocha)
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 78
-                radius: 20
-                color: OverlayManager.matchActive ? "#D9F8DF" : "#F1ECF3"
+                implicitHeight: matchStatusRow.implicitHeight + Theme.s(24)
+                radius: Theme.s(12)
+                antialiasing: true
+                color: OverlayManager.matchActive ? Theme.greenContainer : Theme.mantle
+                border.width: 1
+                border.color: OverlayManager.matchActive
+                              ? Theme.withAlpha(Theme.green, 0.35)
+                              : Theme.divider
 
-                Behavior on color { ColorAnimation { duration: 220 } }
+                Behavior on color { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
                 RowLayout {
+                    id: matchStatusRow
                     anchors.fill: parent
-                    anchors.leftMargin: 20
-                    anchors.rightMargin: 20
-                    spacing: 14
+                    anchors.margins: Theme.s(12)
+                    spacing: Theme.s(12)
+
                     Rectangle {
-                        Layout.preferredWidth: 38
-                        Layout.preferredHeight: 38
-                        radius: 13
-                        color: OverlayManager.matchActive ? "#20853B" : "#79747E"
-                        Behavior on color { ColorAnimation { duration: 220 } }
+                        Layout.preferredWidth: Theme.s(34)
+                        Layout.preferredHeight: Theme.s(34)
+                        radius: Theme.s(9)
+                        color: OverlayManager.matchActive ? Theme.green : Theme.surface0
                         Text {
                             anchors.centerIn: parent
                             text: OverlayManager.matchActive ? "✓" : "Ⅱ"
-                            color: "white"
-                            font.pixelSize: 17
+                            color: OverlayManager.matchActive ? Theme.onAccent : Theme.subtext0
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.sp(14)
                             font.weight: Font.Bold
                         }
                     }
+
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 2
+                        spacing: 1
                         Text {
                             text: "Automatic match lookup"
-                            color: host.textColor
-                            font.pixelSize: 15
+                            color: OverlayManager.matchActive ? Theme.onGreenContainer : Theme.text
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.sp(13.5)
                             font.weight: Font.DemiBold
                         }
                         Text {
@@ -74,27 +93,39 @@ Item {
                             text: OverlayManager.matchActive
                                   ? "Bed Wars team roster detected · queued players are queried once"
                                   : "Paused outside a Bed Wars match · no automatic API traffic"
-                            color: host.secondaryTextColor
-                            font.pixelSize: 12
+                            color: OverlayManager.matchActive ? Theme.onGreenContainer : Theme.subtext0
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.sp(12)
                             elide: Text.ElideRight
                         }
                     }
-                    Text {
-                        text: ApiKeys.configured ? "KEY READY" : "KEY REQUIRED"
-                        color: ApiKeys.configured ? "#20853B" : "#BA1A1A"
-                        font.pixelSize: 11
-                        font.weight: Font.Bold
-                        font.letterSpacing: 0.7
+
+                    Rectangle {
+                        Layout.preferredHeight: Theme.s(22)
+                        Layout.preferredWidth: keyBadgeText.implicitWidth + Theme.s(14)
+                        radius: Theme.s(6)
+                        color: ApiKeys.configured ? Theme.greenContainer : Theme.redContainer
+                        Text {
+                            id: keyBadgeText
+                            anchors.centerIn: parent
+                            text: ApiKeys.configured ? "KEY READY" : "KEY REQUIRED"
+                            color: ApiKeys.configured ? Theme.onGreenContainer : Theme.onRedContainer
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.sp(10.5)
+                            font.weight: Font.Bold
+                            font.letterSpacing: 0.5
+                        }
                     }
                 }
             }
+
             HypixelStatsCard {
                 Layout.fillWidth: true
                 primaryColor: host.primaryColor
                 textColor: host.textColor
                 secondaryTextColor: host.secondaryTextColor
-                surfaceColor: host.surfaceColor
-                outlineColor: host.outlineColor
+                surfaceColor: host.surfaceElevatedColor
+                outlineColor: host.outlineVariantColor
             }
         }
     }

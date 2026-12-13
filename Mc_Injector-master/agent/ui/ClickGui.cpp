@@ -1,4 +1,5 @@
 #include "ClickGui.h"
+#include "CatppuccinTheme.h"
 #include "AnimatedWidgets.h"
 #include "NavigationLabel.h"
 #include "GuiDrawPolicy.h"
@@ -228,7 +229,6 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,ImVec2(10*uiScale,10*uiScale));
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,ImVec2(8*uiScale,6*uiScale));
     ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize,6*uiScale);
-    widgets::begin(design,uiScale);
     if(navigation::categoryForPage(m_clickGuiPage)<0) {
         m_clickGuiPage=m_previousClickGuiPage=0;
         design.pageElapsed=.38F;
@@ -246,7 +246,7 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
     const bool compactWidth=baseGuiWidth<700.F;
     const bool compactHeight=baseGuiHeight<430.F;
     const float baseRailWidth=compactWidth?160.F:194.F;
-    constexpr float headerHeight = 116.0F;
+    constexpr float headerHeight = 112.0F;
     if (m_clickGuiX < -9000.0F) {
         m_clickGuiX = std::max(8.0F, (io.DisplaySize.x - guiWidth) * 0.5F);
         m_clickGuiY = std::max(8.0F, (io.DisplaySize.y - guiHeight) * 0.16F);
@@ -254,40 +254,57 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
     m_clickGuiX=std::clamp(m_clickGuiX,4.F,std::max(4.F,io.DisplaySize.x-guiWidth-4.F));
     m_clickGuiY = std::clamp(m_clickGuiY, 4.0F,
         std::max(4.0F, io.DisplaySize.y - guiHeight - 70.0F * uiScale));
+
+    // Reconcile 4-flavor Catppuccin base theme with wire-synced clickGuiLightTheme.
+    design.lightFlavor = std::clamp(design.lightFlavor, 0, 1);
+    design.darkFlavor = std::clamp(design.darkFlavor, 2, 3);
+    const bool flavorIsLight = design.baseFlavor <= 1;
+    if (flavorIsLight != m_features.clickGuiLightTheme) {
+        design.previousFlavor = design.baseFlavor;
+        design.baseFlavor = m_features.clickGuiLightTheme ? design.lightFlavor : design.darkFlavor;
+        design.flavorTransition = 1.0F;
+    }
     m_clickGuiThemeProgress = design.reducedMotion ? (m_features.clickGuiLightTheme?1.F:0.F) :
-        approachExponential(m_clickGuiThemeProgress,m_features.clickGuiLightTheme?1.F:0.F,12,delta);
+        approachExponential(m_clickGuiThemeProgress,m_features.clickGuiLightTheme?1.F:0.F,15.F,delta);
     const float theme = std::clamp(m_clickGuiThemeProgress, 0.0F, 1.0F);
-    ImVec4 guiSurface = mixColor(ImVec4(0.052F, 0.058F, 0.079F, 0.98F),
-                                ImVec4(0.969F, 0.972F, 0.984F, 0.98F), theme);
-    ImVec4 guiRail = mixColor(ImVec4(0.043F, 0.047F, 0.064F, 1.0F),
-                             ImVec4(0.935F, 0.941F, 0.965F, 1.0F), theme);
+    if (design.flavorTransition < 1.0F) {
+        design.flavorTransition = design.reducedMotion
+            ? 1.0F
+            : std::min(1.0F, design.flavorTransition + std::clamp(delta, 0.0F, 0.05F) / 0.220F);
+    }
+
+    const CatppuccinPalette darkPalette = buildCatppuccinPalette(
+        static_cast<CatppuccinFlavor>(design.darkFlavor), m_features.clickGuiAccentColor);
+    const CatppuccinPalette lightPalette = buildCatppuccinPalette(
+        static_cast<CatppuccinFlavor>(design.lightFlavor), m_features.clickGuiAccentColor);
+    CatppuccinPalette palette = mixPalettes(darkPalette, lightPalette, theme);
+    if (design.flavorTransition < 0.999F) {
+        const CatppuccinPalette prevPalette = buildCatppuccinPalette(
+            static_cast<CatppuccinFlavor>(std::clamp(design.previousFlavor, 0, 3)),
+            m_features.clickGuiAccentColor);
+        const float easeFlavor = 1.0F - std::pow(1.0F - design.flavorTransition, 3.0F);
+        palette = mixPalettes(prevPalette, palette, easeFlavor);
+    }
+    widgets::begin(design, uiScale, palette);
+
+    ImVec4 guiSurface = palette.base;
+    ImVec4 guiRail = palette.mantle;
     const float guiOpacity = static_cast<float>(std::clamp(
         m_features.clickGuiOpacity, 35, 100)) / 100.0F;
     guiSurface.w = guiOpacity;
-    guiRail.w = std::min(1.0F, guiOpacity + 0.03F);
-    const ImVec4 guiText = mixColor(ImVec4(0.94F, 0.92F, 0.98F, 1.0F),
-                                   ImVec4(0.10F, 0.09F, 0.13F, 1.0F), theme);
-    const ImVec4 guiMuted = mixColor(ImVec4(0.65F, 0.69F, 0.77F, 1.0F),
-                                    ImVec4(0.33F, 0.37F, 0.46F, 1.0F), theme);
-    const ImVec4 guiFrame = mixColor(ImVec4(0.093F, 0.104F, 0.136F, 1.0F),
-                                    ImVec4(0.877F, 0.890F, 0.926F, 1.0F), theme);
-    const ImVec4 guiScrollbarTrack = mixColor(
-        ImVec4(0.065F, 0.058F, 0.082F, 0.72F),
-        ImVec4(0.86F, 0.85F, 0.89F, 0.82F), theme);
-    const ImVec4 guiScrollbarGrab = mixColor(
-        ImVec4(1.0F, 1.0F, 1.0F, 0.72F),
-        ImVec4(0.43F, 0.40F, 0.49F, 0.85F), theme);
-    const std::array<float, 3U> accentChannels = unpackRgb(
-        m_features.clickGuiAccentColor);
-    const auto darkAccent=ui::readableAccent(accentChannels,{0.14F,0.13F,0.18F},false);
-    const auto lightAccent=ui::readableAccent(accentChannels,{0.965F,0.956F,0.975F},true);
-    const ImVec4 guiAccent=mixColor(
-        ImVec4(darkAccent[0],darkAccent[1],darkAccent[2],1),
-        ImVec4(lightAccent[0],lightAccent[1],lightAccent[2],1),theme);
-    const ImVec4 guiSelected=mixColor(guiFrame,guiAccent,0.22F);
-    const ImVec4 guiDanger=mixColor(ImVec4(1,.48F,.43F,1),ImVec4(.70F,.12F,.16F,1),theme);
-    const ImVec4 guiWarning=mixColor(ImVec4(1,.70F,.38F,1),ImVec4(.53F,.29F,.06F,1),theme);
-    const ImVec4 guiSuccess=mixColor(ImVec4(.42F,.84F,.78F,1),ImVec4(.07F,.40F,.34F,1),theme);
+    guiRail.w = std::min(1.0F, guiOpacity + 0.02F);
+    const ImVec4 guiText = palette.text;
+    const ImVec4 guiMuted = palette.subtext0;
+    const ImVec4 guiFrame = palette.surface0;
+    const ImVec4 guiDivider = palette.divider;
+    const ImVec4 guiScrollbarTrack = ImVec4(palette.mantle.x, palette.mantle.y, palette.mantle.z, 0.55F);
+    const ImVec4 guiScrollbarGrab = ImVec4(palette.overlay0.x, palette.overlay0.y, palette.overlay0.z, 0.72F);
+    const ImVec4 guiAccent = palette.accent;
+    const ImVec4 guiSelected = palette.accentContainer;
+    const ImVec4 guiDanger = palette.red;
+    const ImVec4 guiWarning = palette.yellow;
+    const ImVec4 guiSuccess = palette.green;
+    const ImVec4 guiTertiary = palette.tertiary;
 
     // One-to-one port of google_dynamic_island_search.html. The island keeps
     // Minecraft's session cursor unchanged; ImGui never requests an I-beam,
@@ -373,8 +390,8 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
         ImGui::PushStyleColor(ImGuiCol_FrameBg,ImVec4(0,0,0,0));
         ImGui::PushStyleColor(ImGuiCol_FrameBgHovered,ImVec4(0,0,0,0));
         ImGui::PushStyleColor(ImGuiCol_FrameBgActive,ImVec4(0,0,0,0));
-        ImGui::PushStyleColor(ImGuiCol_Text,ImVec4(1,1,1,1));
-        ImGui::PushStyleColor(ImGuiCol_TextDisabled,ImVec4(1,1,1,0.42F));
+        ImGui::PushStyleColor(ImGuiCol_Text,guiText);
+        ImGui::PushStyleColor(ImGuiCol_TextDisabled,palette.overlay0);
         ImGui::PushStyleColor(ImGuiCol_NavCursor,ImVec4(0,0,0,0));
         const auto flags=ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|
             ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoScrollWithMouse|
@@ -382,34 +399,35 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
             (!interactive?ImGuiWindowFlags_NoInputs:0);
         if(ImGui::Begin("##FeatureSearchIsland",nullptr,flags)) {
             ImDrawList* const draw=ImGui::GetWindowDrawList();
-            // Flat material surface: no shadow and no cursor override. Hover
-            // is expressed through a nonlinear width/tonal lift only.
-            const int surface=static_cast<int>(9.0F+8.0F*hoverEase*
-                (1.0F-std::clamp(m_searchIslandProgress,0.0F,1.0F)));
+            configureGuiDrawList(draw);
+            // Catppuccin M3 floating search pill (mantle -> surface0 on hover, 1px divider/accent rim)
+            const ImVec4 pillFill = mixColor(palette.mantle, palette.surface0,
+                hoverEase * (1.0F - std::clamp(m_searchIslandProgress, 0.0F, 1.0F)) * 0.7F);
+            const ImVec4 pillBorder = mixColor(guiDivider, guiAccent,
+                std::max(hoverEase * 0.55F, std::clamp(m_searchIslandProgress, 0.0F, 1.0F) * 0.75F));
             draw->AddRectFilled(minimum,maximum,
-                IM_COL32(surface,surface,surface,static_cast<int>(255.0F*guiEase)),
+                ImGui::ColorConvertFloat4ToU32(ImVec4(pillFill.x,pillFill.y,pillFill.z,0.97F*guiEase)),
                 height*0.5F);
-            if(hoverEase>0.002F && m_searchIslandProgress<0.08F)
-                draw->AddRect(minimum,maximum,
-                    IM_COL32(static_cast<int>(guiAccent.x*255.0F),
-                        static_cast<int>(guiAccent.y*255.0F),
-                        static_cast<int>(guiAccent.z*255.0F),
-                        static_cast<int>(92.0F*hoverEase*guiEase)),
-                    height*0.5F,0,std::max(1.0F,1.25F*uiScale));
+            const float rimInset = 0.75F * uiScale;
+            draw->AddRect(
+                ImVec2(minimum.x + rimInset, minimum.y + rimInset),
+                ImVec2(maximum.x - rimInset, maximum.y - rimInset),
+                ImGui::ColorConvertFloat4ToU32(ImVec4(pillBorder.x,pillBorder.y,pillBorder.z,guiEase)),
+                std::max(1.0F, height*0.5F - rimInset),0,std::max(1.0F,(1.0F+0.5F*std::clamp(m_searchIslandProgress,0.F,1.F))*uiScale));
 
-            // Exact 20 px icon box with a 11 px ring and 7 px handle.
+            // Crisp vector magnifying glass icon (18px)
             const ImVec2 iconOrigin(minimum.x+20.0F*uiScale,
-                                    centre.y-10.0F*uiScale);
-            const ImU32 white=IM_COL32(255,255,255,
-                static_cast<int>(235.0F*guiEase));
+                                    centre.y-9.0F*uiScale);
+            const ImVec4 iconVec = mixColor(guiMuted, guiAccent, std::max(hoverEase*0.5F, std::clamp(m_searchIslandProgress,0.F,1.F)));
+            const ImU32 iconCol=ImGui::ColorConvertFloat4ToU32(ImVec4(iconVec.x,iconVec.y,iconVec.z,0.92F*guiEase));
             draw->AddCircle(ImVec2(iconOrigin.x+6.5F*uiScale,
                                    iconOrigin.y+6.5F*uiScale),
-                            6.5F*uiScale,white,24,2.0F*uiScale);
-            draw->AddLine(ImVec2(iconOrigin.x+12.0F*uiScale,
-                                 iconOrigin.y+14.0F*uiScale),
-                          ImVec2(iconOrigin.x+17.0F*uiScale,
-                                 iconOrigin.y+19.0F*uiScale),
-                          white,2.0F*uiScale);
+                            6.0F*uiScale,iconCol,24,1.8F*uiScale);
+            draw->AddLine(ImVec2(iconOrigin.x+11.5F*uiScale,
+                                 iconOrigin.y+12.0F*uiScale),
+                          ImVec2(iconOrigin.x+16.5F*uiScale,
+                                 iconOrigin.y+17.0F*uiScale),
+                          iconCol,1.8F*uiScale);
 
             const float inputOpacity=expandTarget?
                 std::clamp(static_cast<float>((now-m_searchTransitionStartedAt)/0.180),
@@ -417,22 +435,22 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
                 1.0F-std::clamp(static_cast<float>(
                     (now-m_searchTransitionStartedAt)/0.180),0.0F,1.0F);
             if(!expandTarget) {
-                const char* const label="Search";
-                const float labelSize=14.0F*uiScale;
+                const char* const label="Search features…";
+                const float labelSize=13.5F*uiScale;
                 const ImVec2 labelMeasure=ImGui::GetFont()->CalcTextSizeA(
                     labelSize,FLT_MAX,0.0F,label);
                 draw->AddText(ImGui::GetFont(),labelSize,
-                    ImVec2(minimum.x+52.0F*uiScale,
+                    ImVec2(minimum.x+50.0F*uiScale,
                            centre.y-labelMeasure.y*0.5F),
-                    IM_COL32(255,255,255,static_cast<int>(209.0F*guiEase)),label);
+                    ImGui::ColorConvertFloat4ToU32(ImVec4(guiMuted.x,guiMuted.y,guiMuted.z,0.88F*guiEase)),label);
                 m_searchInputActive=false;
                 ImGui::SetCursorScreenPos(minimum);
                 (void)ImGui::InvisibleButton("##openFeatureSearch",
                                               ImVec2(width,height));
             } else if(m_searchIslandProgress>0.08F) {
                 ImGui::PushStyleVar(ImGuiStyleVar_Alpha,guiEase*inputOpacity);
-                ImGui::SetCursorPos(ImVec2(52.0F*uiScale,0.0F));
-                ImGui::SetNextItemWidth(std::max(20.0F,width-108.0F*uiScale));
+                ImGui::SetCursorPos(ImVec2(50.0F*uiScale,0.0F));
+                ImGui::SetNextItemWidth(std::max(20.0F,width-104.0F*uiScale));
                 if(m_searchFocusRequested &&
                    now-m_searchTransitionStartedAt>=0.180) {
                     ImGui::SetKeyboardFocusHere();
@@ -453,23 +471,21 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
                     (1.0F-std::exp(-clearRate*std::max(0.0F,delta)));
                 m_searchClearProgress=std::clamp(m_searchClearProgress,0.0F,1.0F);
                 if(m_searchClearProgress>0.01F) {
-                    const float clearScale=0.7F+0.3F*m_searchClearProgress;
-                    const ImVec2 clearCentre(maximum.x-34.0F*uiScale,centre.y);
-                    const float clearRadius=14.0F*uiScale*clearScale;
+                    const float clearScale=0.72F+0.28F*m_searchClearProgress;
+                    const ImVec2 clearCentre(maximum.x-32.0F*uiScale,centre.y);
+                    const float clearRadius=13.0F*uiScale*clearScale;
                     draw->AddCircleFilled(clearCentre,clearRadius,
-                        IM_COL32(255,255,255,static_cast<int>(
-                            25.5F*guiEase*m_searchClearProgress)),32);
-                    const ImU32 clearColor=IM_COL32(255,255,255,static_cast<int>(
-                        191.0F*guiEase*m_searchClearProgress));
-                    draw->AddLine(ImVec2(clearCentre.x-4.0F*uiScale,
-                                         clearCentre.y-4.0F*uiScale),
-                                  ImVec2(clearCentre.x+4.0F*uiScale,
-                                         clearCentre.y+4.0F*uiScale),
+                        ImGui::ColorConvertFloat4ToU32(ImVec4(guiFrame.x,guiFrame.y,guiFrame.z,0.85F*guiEase*m_searchClearProgress)),32);
+                    const ImU32 clearColor=ImGui::ColorConvertFloat4ToU32(ImVec4(guiText.x,guiText.y,guiText.z,0.80F*guiEase*m_searchClearProgress));
+                    draw->AddLine(ImVec2(clearCentre.x-3.8F*uiScale,
+                                         clearCentre.y-3.8F*uiScale),
+                                  ImVec2(clearCentre.x+3.8F*uiScale,
+                                         clearCentre.y+3.8F*uiScale),
                                   clearColor,1.6F*uiScale);
-                    draw->AddLine(ImVec2(clearCentre.x+4.0F*uiScale,
-                                         clearCentre.y-4.0F*uiScale),
-                                  ImVec2(clearCentre.x-4.0F*uiScale,
-                                         clearCentre.y+4.0F*uiScale),
+                    draw->AddLine(ImVec2(clearCentre.x+3.8F*uiScale,
+                                         clearCentre.y-3.8F*uiScale),
+                                  ImVec2(clearCentre.x-3.8F*uiScale,
+                                         clearCentre.y+3.8F*uiScale),
                                   clearColor,1.6F*uiScale);
                     if(hasText) {
                         ImGui::SetCursorScreenPos(
@@ -487,14 +503,14 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
                 }
             }
 
-            // Exact HTML elastic Material rail: one white bar, 1450 ms cycle.
+            // Accent-tinted Material progress rail
             const float trackAlpha=expandTarget?
                 std::clamp(static_cast<float>(
                     (now-m_searchTransitionStartedAt)/0.180),0.0F,1.0F):
                 0.0F;
             if(trackAlpha>0.001F) {
-                const float trackLeft=minimum.x+17.0F*uiScale;
-                const float trackRight=maximum.x-17.0F*uiScale;
+                const float trackLeft=minimum.x+20.0F*uiScale;
+                const float trackRight=maximum.x-20.0F*uiScale;
                 const float trackWidth=std::max(1.0F,trackRight-trackLeft);
                 const float phase=static_cast<float>(std::fmod(std::max(0.0,
                     now-m_searchLoadingStartedAt),1.450)/1.450);
@@ -513,8 +529,7 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
                                    ImVec2(trackRight,maximum.y),true);
                 draw->AddRectFilled(
                     ImVec2(x0,maximum.y-2.5F*uiScale),ImVec2(x1,maximum.y),
-                    IM_COL32(255,255,255,static_cast<int>(
-                        245.0F*guiEase*trackAlpha)),1.25F*uiScale);
+                    ImGui::ColorConvertFloat4ToU32(ImVec4(guiAccent.x,guiAccent.y,guiAccent.z,0.92F*guiEase*trackAlpha)),1.25F*uiScale);
                 draw->PopClipRect();
             }
         }
@@ -547,29 +562,27 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
         ImGui::SetNextWindowSize(ImVec2(guiWidth, guiHeight), ImGuiCond_Always);
         ImGui::PushStyleVar(ImGuiStyleVar_Alpha, 1.0F);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0F, 0.0F));
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 20.0F * uiScale);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 16.0F * uiScale);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0F);
         ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign,ImVec2(0.5F,0.5F));
         ImGui::PushStyleColor(ImGuiCol_WindowBg, guiSurface);
         ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0, 0, 0, 0));
         ImGui::PushStyleColor(ImGuiCol_Text, guiText);
         ImGui::PushStyleColor(ImGuiCol_TextDisabled, guiMuted);
-        ImGui::PushStyleColor(ImGuiCol_FrameBg, guiFrame);
-        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered,
-                              mixColor(ImVec4(0.19F, 0.17F, 0.24F, 1.0F),
-                                       ImVec4(0.82F, 0.79F, 0.85F, 1.0F), theme));
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, palette.inputBg);
+        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, palette.surface0);
         ImGui::PushStyleColor(ImGuiCol_SliderGrab, guiAccent);
         ImGui::PushStyleColor(ImGuiCol_CheckMark, guiAccent);
         ImGui::PushStyleColor(ImGuiCol_Button, guiFrame);
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered,
-                              mixColor(guiFrame,guiAccent,0.16F));
+                              mixColor(guiFrame,guiAccent,0.12F));
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, guiSelected);
-        ImGui::PushStyleColor(ImGuiCol_PopupBg, mixColor(guiSurface,guiFrame,0.12F));
-        ImGui::PushStyleColor(ImGuiCol_Border, mixColor(guiFrame,guiMuted,0.30F));
-        ImGui::PushStyleColor(ImGuiCol_FrameBgActive, guiSelected);
+        ImGui::PushStyleColor(ImGuiCol_PopupBg, palette.mantle);
+        ImGui::PushStyleColor(ImGuiCol_Border, guiDivider);
+        ImGui::PushStyleColor(ImGuiCol_FrameBgActive, palette.inputFocus);
         ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, guiAccent);
         ImGui::PushStyleColor(ImGuiCol_Header, guiSelected);
-        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, mixColor(guiFrame,guiAccent,0.16F));
+        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, mixColor(guiFrame,guiAccent,0.12F));
         ImGui::PushStyleColor(ImGuiCol_HeaderActive, guiSelected);
         ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, guiScrollbarTrack);
         ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, guiScrollbarGrab);
@@ -612,27 +625,98 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
             // backdrop into the game framebuffer. Do not paste m_blurTexture
             // here: that texture is the *unblurred* capture and used to sharpen
             // the game back through the translucent ClickGUI surface.
-            for (int shadow = 4; shadow >= 1; --shadow) {
-                const float spread = static_cast<float>(shadow) * 4.0F * uiScale;
+            // Light, restrained 2-pass M3 ambient elevation instead of heavy black stack
+            for (int shadow = 2; shadow >= 1; --shadow) {
+                const float spread = static_cast<float>(shadow) * 4.5F * uiScale;
                 backgroundDraw->AddRectFilled(
                     ImVec2(windowPosition.x - spread,
-                           windowPosition.y - spread + 7.0F * uiScale),
+                           windowPosition.y - spread + 4.0F * uiScale),
                     ImVec2(windowPosition.x + windowSize.x + spread,
-                           windowPosition.y + windowSize.y + spread + 7.0F * uiScale),
-                    IM_COL32(4, 3, 8, 14),
-                    20.0F * uiScale + spread);
+                           windowPosition.y + windowSize.y + spread + 4.0F * uiScale),
+                    IM_COL32(8, 8, 16, palette.dark ? 16 : 10),
+                    16.0F * uiScale + spread);
             }
-            const ImVec4 hairline=mixColor(ImVec4(1,1,1,.07F),ImVec4(.10F,.15F,.30F,.10F),theme);
+            const ImVec4 hairline = guiDivider;
+            const float shellRadius = 16.0F * uiScale;
+            // Tier 2 (mantle) top chrome bar + left feature rail
             windowDraw->AddRectFilled(
-                ImVec2(windowPosition.x,windowPosition.y+headerHeight*uiScale),
-                ImVec2(windowPosition.x+baseRailWidth*uiScale,windowPosition.y+windowSize.y),
-                fadedGuiColor(guiRail),20*uiScale,ImDrawFlags_RoundCornersBottomLeft);
-            windowDraw->AddLine(ImVec2(windowPosition.x,windowPosition.y+headerHeight*uiScale),
-                ImVec2(windowPosition.x+windowSize.x,windowPosition.y+headerHeight*uiScale),fadedGuiColor(hairline));
-            windowDraw->AddLine(ImVec2(windowPosition.x+baseRailWidth*uiScale,windowPosition.y+headerHeight*uiScale),
-                ImVec2(windowPosition.x+baseRailWidth*uiScale,windowPosition.y+windowSize.y),fadedGuiColor(hairline));
-            windowDraw->AddRect(windowPosition,ImVec2(windowPosition.x+windowSize.x,windowPosition.y+windowSize.y),
-                fadedGuiColor(hairline),20*uiScale,0,uiScale);
+                windowPosition,
+                ImVec2(windowPosition.x + windowSize.x, windowPosition.y + headerHeight * uiScale),
+                fadedGuiColor(guiRail), shellRadius, ImDrawFlags_RoundCornersTop);
+            windowDraw->AddRectFilled(
+                ImVec2(windowPosition.x, windowPosition.y + headerHeight * uiScale),
+                ImVec2(windowPosition.x + baseRailWidth * uiScale, windowPosition.y + windowSize.y),
+                fadedGuiColor(guiRail), shellRadius, ImDrawFlags_RoundCornersBottomLeft);
+
+            // Optional Section 2.3 canvas micro-texture inside main base pane
+            if (design.canvasTexture == static_cast<int>(CanvasTextureMode::Dots)) {
+                const ImVec2 canvasMin(windowPosition.x + baseRailWidth * uiScale + 1.0F,
+                                       windowPosition.y + headerHeight * uiScale + 1.0F);
+                const ImVec2 canvasMax(windowPosition.x + windowSize.x - 1.0F,
+                                       windowPosition.y + windowSize.y - 1.0F);
+                windowDraw->PushClipRect(canvasMin, canvasMax, true);
+                const float step = std::max(14.0F, 22.0F * uiScale);
+                const float dotR = std::max(0.85F, 1.0F * uiScale);
+                const ImU32 dotCol = ImGui::ColorConvertFloat4ToU32(
+                    ImVec4(palette.overlay0.x, palette.overlay0.y, palette.overlay0.z,
+                           palette.dark ? 0.13F : 0.11F));
+                for (float py = canvasMin.y + step * 0.5F; py < canvasMax.y; py += step) {
+                    for (float px = canvasMin.x + step * 0.5F; px < canvasMax.x; px += step) {
+                        windowDraw->AddCircleFilled(ImVec2(px, py), dotR, dotCol, 8);
+                    }
+                }
+                windowDraw->PopClipRect();
+            } else if (design.canvasTexture == static_cast<int>(CanvasTextureMode::Ambient)) {
+                const ImVec2 canvasMin(windowPosition.x + baseRailWidth * uiScale + 1.0F,
+                                       windowPosition.y + headerHeight * uiScale + 1.0F);
+                const ImVec2 canvasMax(windowPosition.x + windowSize.x - 1.0F,
+                                       windowPosition.y + windowSize.y - 1.0F);
+                windowDraw->PushClipRect(canvasMin, canvasMax, true);
+                const auto drawRadialGlow = [&](const ImVec2 center, const float radius,
+                                                const ImVec4& tint, const float peakAlpha) noexcept {
+                    constexpr int kSegments = 36;
+                    constexpr float kTau = 6.28318530717958647692F;
+                    const ImU32 innerCol = ImGui::ColorConvertFloat4ToU32(
+                        ImVec4(tint.x, tint.y, tint.z, peakAlpha));
+                    const ImU32 outerCol = ImGui::ColorConvertFloat4ToU32(
+                        ImVec4(tint.x, tint.y, tint.z, 0.0F));
+                    const ImVec2 uv = windowDraw->_Data->TexUvWhitePixel;
+                    windowDraw->PrimReserve(kSegments * 3, kSegments + 1);
+                    const ImDrawIdx centerIdx = static_cast<ImDrawIdx>(windowDraw->_VtxCurrentIdx);
+                    windowDraw->PrimWriteVtx(center, uv, innerCol);
+                    for (int seg = 0; seg < kSegments; ++seg) {
+                        const float ang = kTau * static_cast<float>(seg) / static_cast<float>(kSegments);
+                        windowDraw->PrimWriteVtx(
+                            ImVec2(center.x + std::cos(ang) * radius,
+                                   center.y + std::sin(ang) * radius),
+                            uv, outerCol);
+                    }
+                    for (int seg = 0; seg < kSegments; ++seg) {
+                        const ImDrawIdx a = static_cast<ImDrawIdx>(centerIdx + 1 + seg);
+                        const ImDrawIdx b = static_cast<ImDrawIdx>(centerIdx + 1 + ((seg + 1) % kSegments));
+                        windowDraw->PrimWriteIdx(centerIdx);
+                        windowDraw->PrimWriteIdx(a);
+                        windowDraw->PrimWriteIdx(b);
+                    }
+                };
+                const float glowRadius = std::max(canvasMax.x - canvasMin.x, canvasMax.y - canvasMin.y) * 0.56F;
+                const float peakAlpha = palette.dark ? 0.065F : 0.055F;
+                drawRadialGlow(ImVec2(canvasMax.x - 12.0F * uiScale, canvasMin.y + 12.0F * uiScale),
+                               glowRadius, guiAccent, peakAlpha);
+                drawRadialGlow(ImVec2(canvasMin.x + 12.0F * uiScale, canvasMax.y - 12.0F * uiScale),
+                               glowRadius * 0.92F, guiTertiary, peakAlpha);
+                windowDraw->PopClipRect();
+            }
+
+            windowDraw->AddLine(ImVec2(windowPosition.x, windowPosition.y + headerHeight * uiScale),
+                ImVec2(windowPosition.x + windowSize.x, windowPosition.y + headerHeight * uiScale), fadedGuiColor(hairline));
+            windowDraw->AddLine(ImVec2(windowPosition.x + baseRailWidth * uiScale, windowPosition.y + headerHeight * uiScale),
+                ImVec2(windowPosition.x + baseRailWidth * uiScale, windowPosition.y + windowSize.y), fadedGuiColor(hairline));
+            const float shellInset = 0.5F * uiScale + 0.25F;
+            windowDraw->AddRect(
+                ImVec2(windowPosition.x + shellInset, windowPosition.y + shellInset),
+                ImVec2(windowPosition.x + windowSize.x - shellInset, windowPosition.y + windowSize.y - shellInset),
+                fadedGuiColor(hairline), std::max(1.0F, shellRadius - shellInset), 0, std::max(1.0F, uiScale));
 
             // Header drag surface spans both panes without stealing controls.
             ImGui::SetCursorScreenPos(ImVec2(windowPosition.x + 14.0F * uiScale,
@@ -655,33 +739,36 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
                     std::clamp(m_guiScaleIndex, 0, 3))] : ImGui::GetFont();
             ImFont* const boldFont=frame.typefaces[bodyWeight==2?2:1]
                 ? frame.typefaces[bodyWeight==2?2:1] : legacyBoldFont;
-            // A small vector mark keeps the chrome independent of raster assets.
-            const ImVec2 mark(windowPosition.x+31*uiScale,windowPosition.y+29*uiScale);
-            const ImU32 ink=fadedGuiColor(guiAccent);
-            windowDraw->AddLine(ImVec2(mark.x-10*uiScale,mark.y+9*uiScale),ImVec2(mark.x,mark.y-10*uiScale),ink,2.3F*uiScale);
-            windowDraw->AddLine(ImVec2(mark.x,mark.y-10*uiScale),ImVec2(mark.x+10*uiScale,mark.y+9*uiScale),ink,2.3F*uiScale);
-            windowDraw->AddLine(ImVec2(mark.x-5*uiScale,mark.y+1*uiScale),ImVec2(mark.x+5*uiScale,mark.y+1*uiScale),ink,2.3F*uiScale);
-            windowDraw->AddText(boldFont,ImGui::GetFontSize()*1.05F,
-                ImVec2(windowPosition.x+54*uiScale,windowPosition.y+19*uiScale),fadedGuiColor(guiText),"ARCVEIL");
-            const float brandWidth=boldFont->CalcTextSizeA(ImGui::GetFontSize()*1.05F,1000,0,"ARCVEIL").x;
-            const char* currentPage="Interface";
+            // Tonal brand monogram chip (28x28, radius 8px)
+            const ImVec2 badgeMin(windowPosition.x + 20 * uiScale, windowPosition.y + 14 * uiScale);
+            const ImVec2 badgeMax(badgeMin.x + 28 * uiScale, badgeMin.y + 28 * uiScale);
+            windowDraw->AddRectFilled(badgeMin, badgeMax, fadedGuiColor(guiAccent), 8 * uiScale);
+            const ImVec2 mark(badgeMin.x + 14 * uiScale, badgeMin.y + 14 * uiScale);
+            const ImU32 ink = fadedGuiColor(palette.onAccent);
+            windowDraw->AddLine(ImVec2(mark.x - 6.5F * uiScale, mark.y + 6.5F * uiScale), ImVec2(mark.x, mark.y - 6.5F * uiScale), ink, 2.0F * uiScale);
+            windowDraw->AddLine(ImVec2(mark.x, mark.y - 6.5F * uiScale), ImVec2(mark.x + 6.5F * uiScale, mark.y + 6.5F * uiScale), ink, 2.0F * uiScale);
+            windowDraw->AddLine(ImVec2(mark.x - 3.5F * uiScale, mark.y + 1.5F * uiScale), ImVec2(mark.x + 3.5F * uiScale, mark.y + 1.5F * uiScale), ink, 2.0F * uiScale);
+            windowDraw->AddText(boldFont, ImGui::GetFontSize() * 1.02F,
+                ImVec2(windowPosition.x + 56 * uiScale, windowPosition.y + 19 * uiScale), fadedGuiColor(guiText), "Arcveil");
+            const float brandWidth = boldFont->CalcTextSizeA(ImGui::GetFontSize() * 1.02F, 1000, 0, "Arcveil").x;
+            const char* currentPage = "Interface";
             for(const auto& row:navigation::rows)
                 if(row.page==m_clickGuiPage) {currentPage=row.label;break;}
             const int currentCategory=std::max(0,navigation::categoryForPage(m_clickGuiPage));
             const float pathFont=ImGui::GetFontSize()*.84F;
-            ImVec2 pathPosition(windowPosition.x+68*uiScale+brandWidth,windowPosition.y+22*uiScale);
+            ImVec2 pathPosition(windowPosition.x+68*uiScale+brandWidth,windowPosition.y+21*uiScale);
             const auto pathPart=[&](const char* label,ImFont* font,const ImVec4& color) {
                 windowDraw->AddText(font,pathFont,pathPosition,fadedGuiColor(color),label);
                 pathPosition.x+=font->CalcTextSizeA(pathFont,10000,0,label).x;
             };
             if(!compactWidth) {
-                pathPart("/  ",ImGui::GetFont(),guiMuted);
+                pathPart("/  ",ImGui::GetFont(),palette.overlay0);
                 pathPart(navigation::categories[currentCategory],ImGui::GetFont(),guiMuted);
-                pathPart("  /  ",ImGui::GetFont(),guiMuted);
+                pathPart("  /  ",ImGui::GetFont(),palette.overlay0);
                 pathPart(currentPage,boldFont,guiText);
             }
-            windowDraw->AddLine(ImVec2(windowPosition.x+22*uiScale,windowPosition.y+55*uiScale),
-                ImVec2(windowPosition.x+(baseGuiWidth-24)*uiScale,windowPosition.y+55*uiScale),fadedGuiColor(hairline));
+            windowDraw->AddLine(ImVec2(windowPosition.x+20*uiScale,windowPosition.y+54*uiScale),
+                ImVec2(windowPosition.x+(baseGuiWidth-20)*uiScale,windowPosition.y+54*uiScale),fadedGuiColor(hairline));
 
             if(design.category<0) design.category=std::max(0,navigation::categoryForPage(m_clickGuiPage));
             const auto selectPage=[&](int next) noexcept {
@@ -692,20 +779,20 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
                 if(category>=0) {design.category=category;design.rememberedPage[category]=next;}
             };
             const float tabGap=8*uiScale;
-            const float tabWidth=((baseGuiWidth-44)*uiScale-5*tabGap)/6;
+            const float tabWidth=((baseGuiWidth-40)*uiScale-5*tabGap)/6;
             if(compactWidth) {
-                ImGui::SetCursorScreenPos(ImVec2(windowPosition.x+22*uiScale,windowPosition.y+66*uiScale));
-                ImGui::SetNextItemWidth((baseGuiWidth-44)*uiScale);
+                ImGui::SetCursorScreenPos(ImVec2(windowPosition.x+20*uiScale,windowPosition.y+64*uiScale));
+                ImGui::SetNextItemWidth((baseGuiWidth-40)*uiScale);
                 int category=design.category;
                 if(widgets::Combo("##categorySwitcher",&category,navigation::categories.data(),6)) {
                     design.category=category;design.railElapsed=0;m_navigationScroll={};
                     selectPage(design.rememberedPage[category]);
                 }
             } else for(int category=0;category<6;++category) {
-                const ImVec2 pos(windowPosition.x+22*uiScale+category*(tabWidth+tabGap),windowPosition.y+70*uiScale);
+                const ImVec2 pos(windowPosition.x+20*uiScale+category*(tabWidth+tabGap),windowPosition.y+66*uiScale);
                 ImGui::SetCursorScreenPos(pos);ImGui::PushID(category+400);
                 const auto id=ImGui::GetID("category");
-                if(ImGui::InvisibleButton("category",ImVec2(tabWidth,33*uiScale))) {
+                if(ImGui::InvisibleButton("category",ImVec2(tabWidth,32*uiScale))) {
                     if(design.category!=category) {
                         design.category=category;design.railElapsed=0;m_navigationScroll={};
                         selectPage(design.rememberedPage[category]);
@@ -714,21 +801,31 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
                 const bool selected=category==design.category;
                 auto& motion=widgets::motion(id,ImGui::IsItemHovered(),ImGui::IsItemActive());
                 float& selection=design.categorySelection[category];
-                selection=design.reducedMotion?(selected?1.F:0.F):approachExponential(selection,selected?1.F:0.F,19,delta);
-                const float lift=(-motion.hover+motion.press*1.5F)*uiScale;
-                const ImVec2 a(pos.x,pos.y+lift),b(pos.x+tabWidth,pos.y+33*uiScale+lift);
-                ImVec4 bg=mixColor(guiSurface,guiFrame,.45F+motion.hover*.35F);
-                bg=mixColor(bg,guiAccent,selection*.18F);
-                windowDraw->AddRectFilled(a,b,fadedGuiColor(bg),8*uiScale);
-                windowDraw->AddRect(a,b,fadedGuiColor(mixColor(hairline,ImVec4(guiAccent.x,guiAccent.y,guiAccent.z,.6F),selection*.65F+motion.hover*.15F)),8*uiScale,0,uiScale);
-                float fontSize=ImGui::GetFontSize()*.90F;
+                selection=design.reducedMotion?(selected?1.F:0.F):approachExponential(selection,selected?1.F:0.F,20,delta);
+                const float pressShrink = motion.press * 0.8F * uiScale;
+                const ImVec2 a(pos.x + pressShrink, pos.y + pressShrink);
+                const ImVec2 b(pos.x + tabWidth - pressShrink, pos.y + 32*uiScale - pressShrink);
+                const float tabRadius = 16.0F * uiScale; // M3 capsule pill
+                const ImVec4 bg = mixColor(palette.surface0, guiSelected, selection);
+                windowDraw->AddRectFilled(a, b, fadedGuiColor(bg), tabRadius);
+                if (motion.hover > 0.01F && !selected) {
+                    windowDraw->AddRectFilled(a, b, fadedGuiColor(ImVec4(guiText.x, guiText.y, guiText.z, motion.hover * 0.07F)), tabRadius);
+                }
+                const float tabInset = 0.5F * uiScale + 0.25F;
+                const ImVec4 tabRim = mixColor(hairline, ImVec4(guiAccent.x, guiAccent.y, guiAccent.z, palette.dark ? 0.50F : 0.36F), selection);
+                windowDraw->AddRect(
+                    ImVec2(a.x + tabInset, a.y + tabInset),
+                    ImVec2(b.x - tabInset, b.y - tabInset),
+                    fadedGuiColor(tabRim), std::max(1.0F, tabRadius - tabInset), 0, std::max(1.0F, uiScale));
+                float fontSize=ImGui::GetFontSize()*.88F;
                 const auto label=navigation::categories[category];
                 const float naturalWidth=boldFont->CalcTextSizeA(fontSize,1000,0,label).x;
                 fontSize*=std::min(1.F,(tabWidth-14*uiScale)/std::max(1.F,naturalWidth));
                 fontSize=std::floor(fontSize);
                 const auto size=boldFont->CalcTextSizeA(fontSize,1000,0,label);
-                windowDraw->AddText(boldFont,fontSize,ImVec2(a.x+(tabWidth-size.x)*.5F,a.y+(33*uiScale-size.y)*.5F),
-                    fadedGuiColor(mixColor(guiMuted,guiText,std::max(selection,motion.hover*.7F))),label);
+                const ImVec4 tabTextCol = mixColor(mixColor(guiMuted, guiText, motion.hover * 0.7F), palette.onAccentContainer, selection);
+                windowDraw->AddText(boldFont,fontSize,ImVec2(a.x+(tabWidth-pressShrink*2-size.x)*.5F,a.y+(32*uiScale-pressShrink*2-size.y)*.5F),
+                    fadedGuiColor(tabTextCol),label);
                 ImGui::PopID();
             }
 
@@ -854,42 +951,47 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
                 selection+=((selected?1.0F:0.0F)-selection)*(1.0F-std::exp(-20.0F*delta));
                 const bool enabled=enabledPage(row.page);
                 const ImVec2 rowEnd(navOrigin.x+rowWidth-2.F*uiScale,position.y+38.0F*uiScale);
-                const ImVec4 enabledSurface=mixColor(guiRail,guiFrame,.46F);
+                const ImVec4 enabledSurface=mixColor(guiRail,guiFrame,.45F);
                 float& enabledFade=m_clickGuiNavEnabled[static_cast<std::size_t>(row.page)];
-                enabledFade=approachExponential(enabledFade,enabled?1.0F:0.0F,15.0F,delta);
+                enabledFade=approachExponential(enabledFade,enabled?1.0F:0.0F,16.0F,delta);
                 if(enabledFade>0.002F) navDraw->AddRectFilled(position,rowEnd,
-                    fadedGuiColor(ImVec4(enabledSurface.x,enabledSurface.y,enabledSurface.z,enabledFade)),7.0F*uiScale);
+                    fadedGuiColor(ImVec4(enabledSurface.x,enabledSurface.y,enabledSurface.z,enabledFade)),10.0F*uiScale);
                 if(selection>0.002F) {
                     navDraw->AddRectFilled(position,rowEnd,
-                        fadedGuiColor(ImVec4(guiAccent.x,guiAccent.y,guiAccent.z,
-                            selection*(enabled?0.20F:0.12F))),7.0F*uiScale);
-                    const float inset=1.F*uiScale+navDraw->_FringeScale;
+                        fadedGuiColor(ImVec4(guiSelected.x,guiSelected.y,guiSelected.z,selection)),10.0F*uiScale);
+                    const float inset=0.75F*uiScale+navDraw->_FringeScale;
                     navDraw->AddRect(ImVec2(position.x+inset,position.y+inset),
                         ImVec2(rowEnd.x-inset,rowEnd.y-inset),
-                        fadedGuiColor(ImVec4(guiAccent.x,guiAccent.y,guiAccent.z,selection*.35F)),
-                        std::max(0.F,7.F*uiScale-inset),0,uiScale/spotlightScale);
+                        fadedGuiColor(ImVec4(guiAccent.x,guiAccent.y,guiAccent.z,selection*(palette.dark?.36F:.26F))),
+                        std::max(0.F,10.F*uiScale-inset),0,uiScale/spotlightScale);
+                    // Vertical M3 active accent bar on left edge
+                    const float barHalfH = 8.5F * uiScale * selection;
+                    const float barCy = (position.y + rowEnd.y) * 0.5F;
+                    navDraw->AddRectFilled(
+                        ImVec2(position.x + 4.F * uiScale, barCy - barHalfH),
+                        ImVec2(position.x + 7.F * uiScale, barCy + barHalfH),
+                        fadedGuiColor(ImVec4(guiAccent.x, guiAccent.y, guiAccent.z, selection)),
+                        1.5F * uiScale);
                 }
                 const float statusX=rowEnd.x-14*uiScale;
-                const auto statusColor=mixColor(mixColor(guiFrame,guiMuted,.45F),guiSuccess,enabledFade);
-                navDraw->AddCircleFilled(ImVec2(statusX,position.y+19*uiScale),3*uiScale,fadedGuiColor(statusColor),20);
+                const auto statusColor=mixColor(palette.overlay0,guiSuccess,enabledFade);
+                navDraw->AddCircleFilled(ImVec2(statusX,position.y+19*uiScale),3.2F*uiScale,fadedGuiColor(statusColor),20);
                 float& hover = m_clickGuiNavHover[static_cast<std::size_t>(row.page)];
                 hover += ((ImGui::IsItemHovered() ? 1.0F : 0.0F) - hover) *
-                    (1.0F - std::exp(-18.0F * delta));
-                if (hover > 0.005F) navDraw->AddRectFilled(position,
+                    (1.0F - std::exp(-19.0F * delta));
+                if (hover > 0.005F && !selected) navDraw->AddRectFilled(position,
                     rowEnd,
-                    fadedGuiColor(ImVec4(guiAccent.x, guiAccent.y, guiAccent.z, 0.08F * hover)), 9.0F * uiScale);
+                    fadedGuiColor(ImVec4(guiText.x, guiText.y, guiText.z, 0.065F * hover)), 10.0F * uiScale);
                 ImFont* font=selected ? boldFont : ImGui::GetFont();
                 ImVec2 textPosition(position.x + 16.0F * uiScale,
                     position.y + (38.0F * uiScale-ImGui::GetFontSize())*0.5F);
-                float navigationFont=ImGui::GetFontSize()*.96F;
+                float navigationFont=ImGui::GetFontSize()*.95F;
                 const float navigationWidth=font->CalcTextSizeA(navigationFont,1000,0,row.label).x;
-                // Reserve the complete hover travel before fitting the font;
-                // hovering must never select a different baked font size.
                 navigationFont*=std::min(1.F,(statusX-12*uiScale-textPosition.x)/std::max(1.F,navigationWidth));
                 navigationFont=std::floor(navigationFont);
                 textPosition.x+=hover*2*uiScale;
-                const ImVec4 labelColor=mixColor(guiMuted,guiText,std::max(selection,hover*.75F));
-                const ImVec4 flowColor=mixColor(ImVec4(1,1,1,1),ImVec4(.26F,.16F,.54F,1),theme);
+                const ImVec4 labelColor=mixColor(mixColor(guiMuted,guiText,hover*.75F),palette.onAccentContainer,selection);
+                const ImVec4 flowColor=mixColor(palette.onAccentContainer, guiAccent, 0.55F);
                 drawNavigationLabel(navDraw,font,navigationFont,textPosition,row.label,
                     labelColor,flowColor,enabled,design.reducedMotion,ImGui::GetTime());
                 ImGui::PopID();
@@ -960,8 +1062,7 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
                 ImVec2(contentX, windowPosition.y + (bodyTop-16.F) * uiScale),
                 ImVec2(windowPosition.x + (baseGuiWidth - 20.0F) * uiScale,
                        windowPosition.y + (bodyTop-16.F) * uiScale),
-                fadedGuiColor(mixColor(
-                    ImVec4(1, 1, 1, 0.09F), ImVec4(0, 0, 0, 0.10F), theme)));
+                fadedGuiColor(guiDivider));
 
             bool* pageMaster = nullptr;
             float* pageMasterAnimation = nullptr;
@@ -1036,11 +1137,18 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
                     changed |= masterChanged;
                 }
             } else {
-                if(!compactWidth)
-                windowDraw->AddText(boldFont, ImGui::GetFontSize() * 0.84F,
-                    ImVec2(windowPosition.x + (baseGuiWidth - 79.0F) * uiScale,
-                           windowPosition.y + 148.0F * uiScale),
-                    fadedGuiColor(guiAccent), "SYSTEM");
+                if(!compactWidth) {
+                    const float badgeFont = ImGui::GetFontSize() * 0.78F;
+                    const ImVec2 sysSize = boldFont->CalcTextSizeA(badgeFont, 1000, 0, "SYSTEM");
+                    const ImVec2 badgeMin(windowPosition.x + (baseGuiWidth - 22.0F) * uiScale - sysSize.x - 16.0F * uiScale,
+                                          windowPosition.y + 141.0F * uiScale);
+                    const ImVec2 badgeMax(windowPosition.x + (baseGuiWidth - 22.0F) * uiScale,
+                                          badgeMin.y + 22.0F * uiScale);
+                    windowDraw->AddRectFilled(badgeMin, badgeMax, fadedGuiColor(palette.tertiaryContainer), 5.0F * uiScale);
+                    windowDraw->AddText(boldFont, badgeFont,
+                        ImVec2(badgeMin.x + 8.0F * uiScale, badgeMin.y + (22.0F * uiScale - sysSize.y) * 0.5F),
+                        fadedGuiColor(palette.onTertiaryContainer), "SYSTEM");
+                }
             }
 
             auto beginHotkeyCapture = [&](const int target) noexcept {
@@ -1248,16 +1356,9 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
                     m_features.nametagTeamPulse, m_toggleAnimation[21], uiScale);
                 constexpr std::array<const char*, 4U> nametagSizes{{"S", "M", "L", "XL"}};
                 ImGui::TextDisabled("Card size");
-                for (int sizeIndex = 0; sizeIndex < 4; ++sizeIndex) {
-                    if (sizeIndex != 0) ImGui::SameLine();
-                    const bool selected = sizeIndex == m_features.nametagSizeIndex;
-                    if (selected) ImGui::PushStyleColor(ImGuiCol_Button, guiSelected);
-                    if (widgets::Button(nametagSizes[static_cast<std::size_t>(sizeIndex)],
-                        ImVec2(62.0F * uiScale, 0.0F)) && !selected) {
-                        m_features.nametagSizeIndex = sizeIndex;
-                        changed = true;
-                    }
-                    if (selected) ImGui::PopStyleColor();
+                if (widgets::SegmentedControl("##nametagSize", &m_features.nametagSizeIndex,
+                        nametagSizes.data(), 4, 240.0F * uiScale)) {
+                    changed = true;
                 }
                 sectionTitle("SURFACE");
                 std::array<float, 3U> nametagColor = unpackRgb(
@@ -1380,34 +1481,28 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
                     const float bodyVisible=(bodyGap+fullBodyHeight)*progress;
                     const ImVec2 outerMax(headerMin.x+headerSize.x,
                         headerMin.y+headerSize.y+bodyVisible);
-                    constexpr float baseCardRounding=11.0F;
+                    constexpr float baseCardRounding=12.0F;
                     const float cardRounding=baseCardRounding*uiScale;
-                    const ImVec4 outerSurface=mixColor(guiSurface,guiFrame,0.46F);
+                    const ImVec4 outerSurface=palette.mantle;
                     draw->AddRectFilled(headerMin,outerMax,
                         ImGui::GetColorU32(outerSurface),cardRounding);
-                    draw->AddRect(headerMin,outerMax,
-                        ImGui::ColorConvertFloat4ToU32(ImVec4(
-                            guiAccent.x,guiAccent.y,guiAccent.z,
-                            0.20F+0.16F*progress)),cardRounding,0,
-                        std::max(1.0F,uiScale));
-                    const ImVec4 surface=mixColor(guiFrame,guiAccent,
-                        0.08F+0.09F*progress+0.09F*headerMotion.hover+0.03F*headerMotion.press);
+                    const float cardInset = 0.5F * uiScale + 0.25F;
+                    draw->AddRect(
+                        ImVec2(headerMin.x + cardInset, headerMin.y + cardInset),
+                        ImVec2(outerMax.x - cardInset, outerMax.y - cardInset),
+                        ImGui::ColorConvertFloat4ToU32(mixColor(guiDivider, guiAccent, 0.28F * progress)),
+                        std::max(1.0F, cardRounding - cardInset), 0, std::max(1.0F, uiScale));
+                    const ImVec4 surface=mixColor(palette.surface0, guiSelected,
+                        0.45F*progress + 0.14F*headerMotion.hover + 0.08F*headerMotion.press);
                     draw->AddRectFilled(headerMin,
                         ImVec2(headerMin.x+headerSize.x,headerMin.y+headerSize.y),
                         ImGui::GetColorU32(surface),cardRounding,
-                        ImDrawFlags_RoundCornersAll);
-                    draw->AddLine(ImVec2(headerMin.x+12.0F*uiScale,
-                        headerMin.y+1.0F*uiScale),
-                        ImVec2(headerMin.x+headerSize.x-12.0F*uiScale,
-                        headerMin.y+1.0F*uiScale),
-                        ImGui::ColorConvertFloat4ToU32(ImVec4(
-                            guiAccent.x,guiAccent.y,guiAccent.z,0.32F)),
-                        std::max(1.0F,uiScale));
+                        progress > 0.05F ? ImDrawFlags_RoundCornersTop : ImDrawFlags_RoundCornersAll);
                     draw->AddText(boldFont,ImGui::GetFontSize(),
-                        ImVec2(headerMin.x+24.0F*uiScale,
+                        ImVec2(headerMin.x+20.0F*uiScale,
                                headerMin.y+12.0F*uiScale),
-                        ImGui::GetColorU32(guiText),title);
-                    draw->AddText(ImVec2(headerMin.x+24.0F*uiScale,
+                        ImGui::GetColorU32(mixColor(guiText, palette.onAccentContainer, progress)),title);
+                    draw->AddText(ImVec2(headerMin.x+20.0F*uiScale,
                         headerMin.y+35.0F*uiScale),
                         ImGui::GetColorU32(guiMuted),summary);
                     const ImVec2 centre(headerMin.x+headerSize.x-22.0F*uiScale,
@@ -1497,28 +1592,14 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
                 const char* modeSummary=m_features.aimSilentLock?"Lock On · Silent":
                     lockOn?"Lock On · Camera":"Smooth Aim · Camera";
                 collapsible(0U,"aimMode","MODE & OUTPUT",modeSummary,82.0F,[&] {
-                    const float modeGap=10.0F*uiScale;
-                    const float modeButtonWidth=std::max(96.0F*uiScale,
-                        (ImGui::GetContentRegionAvail().x-modeGap)*0.5F);
-                    const bool smoothSelected=!lockOn;
-                    if(smoothSelected) ImGui::PushStyleColor(ImGuiCol_Button,guiSelected);
-                    if(widgets::Button("Smooth Aim",ImVec2(modeButtonWidth,0))&&lockOn) {
-                        m_features.aimLockOnMode=false;
-                        m_features.aimSilentLock=false;
-                        lockOn=false; changed=true;
+                    constexpr std::array<const char*, 2U> aimModes{{"Smooth Aim", "Lock On"}};
+                    int aimModeIdx = lockOn ? 1 : 0;
+                    if (widgets::SegmentedControl("##aimModeSegment", &aimModeIdx, aimModes.data(), 2)) {
+                        lockOn = (aimModeIdx == 1);
+                        m_features.aimLockOnMode = lockOn;
+                        if (!lockOn) m_features.aimSilentLock = false;
+                        changed = true;
                     }
-                    if(smoothSelected) ImGui::PopStyleColor();
-                    ImGui::SameLine(0.0F,modeGap);
-                    // Pair the style stack with the state captured before this
-                    // button can mutate lockOn.  Reading the new state in the
-                    // Pop branch caused PopStyleColor() underflow when switching
-                    // from Smooth Aim to Lock On.
-                    const bool lockSelected=lockOn;
-                    if(lockSelected) ImGui::PushStyleColor(ImGuiCol_Button,guiSelected);
-                    if(widgets::Button("Lock On",ImVec2(modeButtonWidth,0))&&!lockOn) {
-                        m_features.aimLockOnMode=true;lockOn=true;changed=true;
-                    }
-                    if(lockSelected) ImGui::PopStyleColor();
                     ImGui::BeginDisabled(!lockOn);
                     changed|=animatedToggle("Silent Lock · keep camera free",
                         m_features.aimSilentLock,m_toggleAnimation[46],uiScale);
@@ -2058,13 +2139,21 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
                     const float height=card.value;
                     const ImVec2 end(start.x+available,start.y+height);
                     auto* draw=ImGui::GetWindowDrawList();
-                    draw->AddRectFilled(start,end,fadedGuiColor(mixColor(guiSurface,guiFrame,.52F)),14*uiScale);
-                    draw->AddRect(start,end,fadedGuiColor(mixColor(guiFrame,guiAccent,count?.18F:.03F)),14*uiScale);
-                    draw->AddRectFilled(ImVec2(start.x+inset,start.y+17*uiScale),
-                        ImVec2(start.x+inset+32*uiScale,start.y+49*uiScale),
-                        fadedGuiColor(mixColor(guiFrame,guiAccent,.18F)),9*uiScale);
+                    draw->AddRectFilled(start,end,fadedGuiColor(palette.mantle),12*uiScale);
+                    const float rowInset = 0.5F * uiScale + 0.25F;
+                    draw->AddRect(ImVec2(start.x+rowInset,start.y+rowInset),
+                        ImVec2(end.x-rowInset,end.y-rowInset),fadedGuiColor(guiDivider),
+                        std::max(1.F,12*uiScale-rowInset),0,std::max(1.F,uiScale));
+                    char slotKey[24]{};
+                    std::snprintf(slotKey,sizeof(slotKey),"hotbar-slot-%u",static_cast<unsigned>(slot+1));
+                    const auto [slotBg,slotFg]=deterministicAvatarPair(slotKey,palette);
+                    const ImVec2 slotBadge(start.x+inset,start.y+17*uiScale);
+                    draw->AddRectFilled(slotBadge,ImVec2(slotBadge.x+32*uiScale,slotBadge.y+32*uiScale),
+                        fadedGuiColor(slotBg),8*uiScale);
                     char key[8]{};std::snprintf(key,sizeof(key),"%u",static_cast<unsigned>(slot+1));
-                    draw->AddText(ImVec2(start.x+inset+10*uiScale,start.y+22*uiScale),fadedGuiColor(guiText),key);
+                    const auto keySize=ImGui::CalcTextSize(key);
+                    draw->AddText(ImVec2(slotBadge.x+(32*uiScale-keySize.x)*.5F,
+                        slotBadge.y+(32*uiScale-keySize.y)*.5F),fadedGuiColor(slotFg),key);
                     char title[40]{};std::snprintf(title,sizeof(title),"Hotbar %u",static_cast<unsigned>(slot+1));
                     draw->AddText(boldFont,ImGui::GetFontSize(),ImVec2(start.x+inset+44*uiScale,start.y+20*uiScale),fadedGuiColor(guiText),title);
                     ImGui::SetCursorScreenPos(ImVec2(end.x-inset-36*uiScale,start.y+16*uiScale));
@@ -2128,13 +2217,105 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
                 }
                 ImGui::TextWrapped("Priority beats location: a higher-priority item in your inventory wins over a lower-priority held item. Within each category, the held item is preferred, then hotbar, then inventory. Pressure plates are excluded from Blocks and refill.");
             } else {
+                sectionTitle("THEME & MATERIAL YOU");
+                ImGui::TextDisabled("Base flavor (Catppuccin 4-tier surfaces)");
+                constexpr std::array<const char*, 4U> flavorLabels{{"Latte", "Warm", "Frappe", "Mocha"}};
+                int flavorIndex = std::clamp(design.baseFlavor, 0, 3);
+                if (widgets::SegmentedControl("##themeFlavor", &flavorIndex, flavorLabels.data(), 4, 360.0F * uiScale)) {
+                    design.previousFlavor = design.baseFlavor;
+                    design.baseFlavor = flavorIndex;
+                    design.flavorTransition = 0.0F;
+                    const bool wantLight = flavorIndex <= 1;
+                    if (wantLight) design.lightFlavor = flavorIndex;
+                    else design.darkFlavor = flavorIndex;
+                    if (m_features.clickGuiLightTheme != wantLight) {
+                        m_features.clickGuiLightTheme = wantLight;
+                        changed = true;
+                    }
+                }
+
+                ImGui::TextDisabled("Balanced accent presets");
+                {
+                    ImDrawList* const swatchDraw = ImGui::GetWindowDrawList();
+                    const float swatchDiameter = 26.0F * uiScale;
+                    const float swatchGap = 8.0F * uiScale;
+                    const ImVec2 swatchStart = ImGui::GetCursorScreenPos();
+                    const auto curFlavor = static_cast<CatppuccinFlavor>(std::clamp(design.baseFlavor, 0, 3));
+                    for (int idx = 0; idx < 8; ++idx) {
+                        const ImVec2 cellPos(swatchStart.x + static_cast<float>(idx) * (swatchDiameter + swatchGap),
+                                             swatchStart.y);
+                        ImGui::SetCursorScreenPos(cellPos);
+                        ImGui::PushID(idx + 900);
+                        const std::uint32_t presetRgb = presetAccentRgb(idx, curFlavor);
+                        const bool isSelected = (m_features.clickGuiAccentColor == kAccentPresets[static_cast<std::size_t>(idx)].latteRgb ||
+                                                 m_features.clickGuiAccentColor == kAccentPresets[static_cast<std::size_t>(idx)].frappeRgb ||
+                                                 m_features.clickGuiAccentColor == kAccentPresets[static_cast<std::size_t>(idx)].mochaRgb);
+                        if (ImGui::InvisibleButton("##accentSwatch", {swatchDiameter, swatchDiameter})) {
+                            m_features.clickGuiAccentColor = presetRgb;
+                            changed = true;
+                        }
+                        auto& sm = widgets::motion(ImGui::GetID("##accentSwatch"), ImGui::IsItemHovered(), ImGui::IsItemActive());
+                        const ImVec2 center(cellPos.x + swatchDiameter * 0.5F, cellPos.y + swatchDiameter * 0.5F);
+                        const float r = (isSelected ? 12.0F : (10.5F + sm.hover * 1.2F)) * uiScale;
+                        const ImVec4 swatchCol = theme_detail::hexColor(presetRgb);
+                        if (isSelected) {
+                            swatchDraw->AddCircle(center, r + 2.2F * uiScale, fadedGuiColor(guiText), 24, 1.5F * uiScale);
+                        }
+                        swatchDraw->AddCircleFilled(center, r, fadedGuiColor(swatchCol), 24);
+                        if (isSelected) {
+                            const ImVec4 checkInk = theme_detail::deriveOnAccent(swatchCol, palette.crust);
+                            const float cs = 9.0F * uiScale;
+                            const ImVec2 p0(center.x - cs * 0.36F, center.y + cs * 0.02F);
+                            const ImVec2 p1(center.x - cs * 0.08F, center.y + cs * 0.30F);
+                            const ImVec2 p2(center.x + cs * 0.40F, center.y - cs * 0.28F);
+                            swatchDraw->AddLine(p0, p1, fadedGuiColor(checkInk), 1.8F * uiScale);
+                            swatchDraw->AddLine(p1, p2, fadedGuiColor(checkInk), 1.8F * uiScale);
+                        }
+                        if (ImGui::IsItemHovered()) {
+                            ImGui::SetTooltip("%s", kAccentPresets[static_cast<std::size_t>(idx)].name);
+                        }
+                        ImGui::PopID();
+                    }
+                    ImGui::SetCursorScreenPos(swatchStart);
+                    ImGui::Dummy({8.0F * (swatchDiameter + swatchGap), swatchDiameter + 4.0F * uiScale});
+                }
+
+                std::array<float, 3U> accentColor = unpackRgb(m_features.clickGuiAccentColor);
+                ImGui::SetNextItemWidth(220.0F * uiScale);
+                if (widgets::ColorEdit3("Custom seed color", accentColor.data(),
+                        ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_DisplayRGB)) {
+                    m_features.clickGuiAccentColor = packRgb(accentColor);
+                    changed = true;
+                }
+                ImGui::SameLine(0.0F, 14.0F * uiScale);
+                {
+                    const ImVec2 chipPos = ImGui::GetCursorScreenPos();
+                    const float chipH = 22.0F * uiScale;
+                    const ImVec2 chipMax(chipPos.x + 116.0F * uiScale, chipPos.y + chipH);
+                    ImDrawList* const cd = ImGui::GetWindowDrawList();
+                    cd->AddRectFilled(chipPos, chipMax, fadedGuiColor(palette.tertiaryContainer), 5.0F * uiScale);
+                    cd->AddCircleFilled(ImVec2(chipPos.x + 11.0F * uiScale, chipPos.y + chipH * 0.5F),
+                                        4.5F * uiScale, fadedGuiColor(guiTertiary), 16);
+                    cd->AddText(ImGui::GetFont(), ImGui::GetFontSize() * 0.80F,
+                                ImVec2(chipPos.x + 21.0F * uiScale, chipPos.y + (chipH - ImGui::GetFontSize() * 0.80F) * 0.5F),
+                                fadedGuiColor(palette.onTertiaryContainer), "Tertiary +45°");
+                    ImGui::Dummy({116.0F * uiScale, chipH});
+                }
+
+                ImGui::TextDisabled("Canvas backdrop texture");
+                constexpr std::array<const char*, 3U> textureLabels{{"Solid", "Dots", "Ambient"}};
+                int textureIndex = std::clamp(design.canvasTexture, 0, 2);
+                if (widgets::SegmentedControl("##canvasTexture", &textureIndex, textureLabels.data(), 3, 280.0F * uiScale)) {
+                    design.canvasTexture = textureIndex;
+                }
+
                 sectionTitle("GUI ELEMENT SIZE");
                 ImGui::SetNextItemWidth(360*uiScale);
                 if(widgets::SliderInt("Element size",&design.elementScale,
                     minimumGuiElementScale,maximumGuiElementScale,"%d%%",
                     ImGuiSliderFlags_AlwaysClamp)) design.elementScaleDirty=true;
                 ImGui::TextWrapped("Changes GUI text, controls and spacing. HUDs and other windows keep their size. Small windows fit the elements automatically.");
-                if(widgets::Button("Restore element size")) {
+                if(widgets::TonalButton("Restore element size")) {
                     design.elementScale=100;design.elementScaleDirty=true;
                 }
                 sectionTitle("TYPOGRAPHY");
@@ -2143,36 +2324,25 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
                     GuiTypography::minimumSize,GuiTypography::maximumSize,"%d px",
                     ImGuiSliderFlags_AlwaysClamp)) design.typographyDirty=true;
                 ImGui::TextDisabled("Font weight");
-                constexpr std::array<const char*,3> weightLabels{"Regular","Semibold","Bold"};
-                constexpr std::array<int,3> weights{400,600,700};
-                const float weightButtonWidth=std::min(116.F*uiScale,(ImGui::GetContentRegionAvail().x-20*uiScale)/3);
-                for(int i=0;i<3;++i) {
-                    if(i) ImGui::SameLine();
-                    const bool selected=design.typography.weight==weights[i];
-                    if(selected) ImGui::PushStyleColor(ImGuiCol_Button,guiSelected);
-                    if(widgets::Button(weightLabels[i],ImVec2(weightButtonWidth,0)) && !selected) {
-                        design.typography.weight=weights[i];design.typographyDirty=true;
-                    }
-                    if(selected) ImGui::PopStyleColor();
+                constexpr std::array<const char*,3> weightLabels{{"Regular","Semibold","Bold"}};
+                constexpr std::array<int,3> weights{{400,600,700}};
+                int weightIndex = design.typography.weight == 400 ? 0 : (design.typography.weight == 700 ? 2 : 1);
+                if (widgets::SegmentedControl("##fontWeight", &weightIndex, weightLabels.data(), 3, 320.0F * uiScale)) {
+                    design.typography.weight = weights[static_cast<std::size_t>(weightIndex)];
+                    design.typographyDirty = true;
                 }
                 ImGui::Spacing();
                 ImGui::TextWrapped("Aa  Clear labels, readable details.");
                 ImGui::TextDisabled("18 px / Semibold recommended for a 16-inch 2560 x 1600 display.");
-                if(widgets::Button("Restore recommended typography")) {
+                if(widgets::TonalButton("Restore recommended typography")) {
                     design.typography={};design.typographyDirty=true;
                 }
                 sectionTitle("INTERFACE SIZE");
-                constexpr std::array<const char*, 4U> sizeLabels{"S", "M", "L", "XL"};
-                for (int sizeIndex = 0; sizeIndex < 4; ++sizeIndex) {
-                    if (sizeIndex != 0) ImGui::SameLine();
-                    const bool selected = m_guiScaleIndex == sizeIndex;
-                    if (selected) ImGui::PushStyleColor(ImGuiCol_Button, guiSelected);
-                    if (widgets::Button(sizeLabels[static_cast<std::size_t>(sizeIndex)],
-                        ImVec2(64.0F * uiScale, 0.0F)) && !selected) {
-                        m_guiScaleIndex = sizeIndex;
-                        m_guiScaleDirty = true;
-                    }
-                    if (selected) ImGui::PopStyleColor();
+                constexpr std::array<const char*, 4U> sizeLabels{{"S", "M", "L", "XL"}};
+                int scaleIdx = std::clamp(m_guiScaleIndex, 0, 3);
+                if (widgets::SegmentedControl("##guiScalePreset", &scaleIdx, sizeLabels.data(), 4, 260.0F * uiScale)) {
+                    m_guiScaleIndex = scaleIdx;
+                    m_guiScaleDirty = true;
                 }
                 ImGui::SetNextItemWidth(320.0F * uiScale);
                 changed |= widgets::SliderInt("Window width",
@@ -2193,25 +2363,6 @@ void renderClickGui(ClickGuiRefs refs, ClickGuiFrame& frame, const ClickGuiHost&
                 sectionTitle("INPUT");
                 hotkeyControl("Open Click GUI", 1, m_menuHotkey);
                 ImGui::TextDisabled("ESC closes the GUI and restores Minecraft mouse capture.");
-                sectionTitle("THEME");
-                constexpr std::array<const char*,2> themeLabels{"Dark","Light"};
-                for(int themeIndex=0;themeIndex<2;++themeIndex) {
-                    if(themeIndex) ImGui::SameLine();
-                    const bool selected=m_features.clickGuiLightTheme==(themeIndex==1);
-                    if(selected) ImGui::PushStyleColor(ImGuiCol_Button,guiSelected);
-                    if(widgets::Button(themeLabels[themeIndex],ImVec2(116*uiScale,0)) && !selected) {
-                        m_features.clickGuiLightTheme=themeIndex==1;changed=true;
-                    }
-                    if(selected) ImGui::PopStyleColor();
-                }
-                std::array<float, 3U> accentColor = unpackRgb(
-                    m_features.clickGuiAccentColor);
-                ImGui::SetNextItemWidth(240.0F * uiScale);
-                if (widgets::ColorEdit3("Theme accent", accentColor.data(),
-                        ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_DisplayRGB)) {
-                    m_features.clickGuiAccentColor = packRgb(accentColor);
-                    changed = true;
-                }
                 sectionTitle("SERVER SAFETY");
                 changed |= animatedToggle(
                     "Allow restricted modules on Hypixel",

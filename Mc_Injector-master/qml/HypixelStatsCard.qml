@@ -6,37 +6,40 @@ import McOverlay 1.0
 Rectangle {
     id: root
 
-    property color primaryColor: "#6750A4"
-    property color textColor: "#1D1B20"
-    property color secondaryTextColor: "#49454F"
-    property color surfaceColor: "#FFFBFE"
-    property color outlineColor: "#CAC4D0"
+    property color primaryColor: Theme.accent
+    property color textColor: Theme.text
+    property color secondaryTextColor: Theme.subtext0
+    property color surfaceColor: Theme.mantle
+    property color outlineColor: Theme.divider
 
-    implicitHeight: 326
-    radius: 24
-    color: surfaceColor
+    implicitHeight: cardCol.implicitHeight + Theme.s(32)
+    radius: Theme.s(14)
+    antialiasing: true
+    color: Theme.mantle
     border.width: 1
-    border.color: "#E7E0EC"
+    border.color: Theme.divider
 
     ColumnLayout {
+        id: cardCol
         anchors.fill: parent
-        anchors.margins: 22
-        spacing: 14
+        anchors.margins: Theme.s(16)
+        spacing: Theme.s(12)
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 12
+            spacing: Theme.s(10)
 
             Rectangle {
-                Layout.preferredWidth: 44
-                Layout.preferredHeight: 44
-                radius: 15
-                color: "#EADDFF"
+                Layout.preferredWidth: Theme.s(36)
+                Layout.preferredHeight: Theme.s(36)
+                radius: Theme.s(9)
+                color: Theme.accentContainer
                 Text {
                     anchors.centerIn: parent
                     text: "H"
-                    color: "#21005D"
-                    font.pixelSize: 18
+                    color: Theme.onAccentContainer
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sp(16)
                     font.weight: Font.Bold
                 }
             }
@@ -46,16 +49,18 @@ Rectangle {
                 spacing: 1
                 Text {
                     Layout.fillWidth: true
-                    text: "Hypixel Bed Wars statistics"
-                    color: root.textColor
-                    font.pixelSize: 17
+                    text: "Hypixel Bed Wars lookup"
+                    color: Theme.text
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sp(15)
                     font.weight: Font.DemiBold
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: "Official API · player-name lookup · six-hour memory cache"
-                    color: root.secondaryTextColor
-                    font.pixelSize: 11
+                    text: "Official API · player-name query · six-hour memory cache"
+                    color: Theme.subtext0
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sp(11.5)
                     elide: Text.ElideRight
                 }
             }
@@ -63,81 +68,80 @@ Rectangle {
             BusyIndicator {
                 running: HypixelApi.busy
                 visible: running
-                Layout.preferredWidth: 34
-                Layout.preferredHeight: 34
+                Layout.preferredWidth: Theme.s(26)
+                Layout.preferredHeight: Theme.s(26)
             }
         }
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 10
+            spacing: Theme.s(8)
 
             MaterialTextField {
                 id: playerNameField
                 Layout.fillWidth: true
-                Layout.preferredHeight: 46
+                searchMode: true
                 placeholderText: "Minecraft player name"
-                selectByMouse: true
-                textColor: root.textColor
-                focusedColor: root.primaryColor
                 enabled: !HypixelApi.busy
                 onAccepted: if (text.length > 0) HypixelApi.lookupPlayer(text)
-
                 maximumLength: 16
                 Accessible.name: "Minecraft player name"
             }
 
             MaterialButton {
-                Layout.preferredWidth: 112
-                Layout.preferredHeight: 46
                 text: HypixelApi.busy ? "Loading…" : "Query"
+                variant: "filled"
                 enabled: !HypixelApi.busy && playerNameField.text.trim().length > 0
-                filled: true
-                containerColor: root.primaryColor
                 onClicked: HypixelApi.lookupPlayer(playerNameField.text)
             }
         }
 
         GridLayout {
             Layout.fillWidth: true
-            columns: width >= 680 ? 4 : 2
-            columnSpacing: 10
-            rowSpacing: 10
+            columns: width >= 620 ? 4 : 2
+            columnSpacing: Theme.s(8)
+            rowSpacing: Theme.s(8)
 
             Repeater {
                 model: [
-                    { "label": "WINS", "value": HypixelApi.wins.toString() },
-                    { "label": "LOSSES", "value": HypixelApi.losses.toString() },
-                    { "label": "W/L", "value": HypixelApi.winRate.toFixed(2) },
-                    { "label": "FKDR", "value": HypixelApi.fkdr.toFixed(2) },
-                    { "label": "FINAL KILLS", "value": HypixelApi.finalKills.toString() },
-                    { "label": "FINAL DEATHS", "value": HypixelApi.finalDeaths.toString() },
-                    { "label": "BEDS BROKEN", "value": HypixelApi.bedsBroken.toString() },
-                    { "label": "BEDS LOST", "value": HypixelApi.bedsLost.toString() }
+                    { "label": "WINS", "value": HypixelApi.wins.toString(), "highlight": false },
+                    { "label": "LOSSES", "value": HypixelApi.losses.toString(), "highlight": false },
+                    { "label": "W/L RATIO", "value": HypixelApi.winRate.toFixed(2), "highlight": true },
+                    { "label": "FKDR", "value": HypixelApi.fkdr.toFixed(2), "highlight": true },
+                    { "label": "FINAL KILLS", "value": HypixelApi.finalKills.toString(), "highlight": false },
+                    { "label": "FINAL DEATHS", "value": HypixelApi.finalDeaths.toString(), "highlight": false },
+                    { "label": "BEDS BROKEN", "value": HypixelApi.bedsBroken.toString(), "highlight": false },
+                    { "label": "BEDS LOST", "value": HypixelApi.bedsLost.toString(), "highlight": false }
                 ]
 
                 delegate: Rectangle {
                     required property var modelData
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 58
-                    radius: 16
-                    color: "#F4EEF7"
+                    Layout.preferredHeight: Theme.s(56)
+                    radius: Theme.s(10)
+                    color: modelData.highlight ? Theme.accentContainer : Theme.base
+                    border.width: 1
+                    border.color: modelData.highlight
+                                  ? Theme.withAlpha(Theme.accent, 0.30)
+                                  : Theme.divider
 
                     Column {
                         anchors.centerIn: parent
-                        spacing: 1
+                        spacing: 2
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: modelData.value
-                            color: root.textColor
-                            font.pixelSize: 16
+                            color: modelData.highlight ? Theme.onAccentContainer : Theme.text
+                            font.family: Theme.monoFontFamily
+                            font.pixelSize: Theme.sp(15)
                             font.weight: Font.DemiBold
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: modelData.label
-                            color: root.secondaryTextColor
-                            font.pixelSize: 8
+                            color: modelData.highlight ? Theme.accentMutedText : Theme.overlay0
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.sp(9.5)
                             font.weight: Font.Bold
                             font.letterSpacing: 0.6
                         }
@@ -148,13 +152,13 @@ Rectangle {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: Theme.s(8)
             Rectangle {
-                Layout.preferredWidth: 8
-                Layout.preferredHeight: 8
-                radius: 4
-                color: HypixelApi.state === HypixelApi.Ready ? "#20853B"
-                      : (HypixelApi.state === HypixelApi.Error ? "#BA1A1A" : root.primaryColor)
+                Layout.preferredWidth: Theme.s(7)
+                Layout.preferredHeight: Theme.s(7)
+                radius: width / 2
+                color: HypixelApi.state === HypixelApi.Ready ? Theme.green
+                       : (HypixelApi.state === HypixelApi.Error ? Theme.red : Theme.accent)
             }
             Text {
                 Layout.fillWidth: true
@@ -163,16 +167,26 @@ Rectangle {
                       : (!HypixelApi.apiConfigured
                          ? "Add an API key in Settings to enable official queries"
                          : HypixelApi.statusMessage)
-                color: HypixelApi.errorMessage.length > 0 ? "#BA1A1A" : root.secondaryTextColor
-                font.pixelSize: 10
+                color: HypixelApi.errorMessage.length > 0 ? Theme.red : Theme.subtext0
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sp(11.5)
                 elide: Text.ElideRight
             }
-            Text {
+            Rectangle {
                 visible: HypixelApi.rateRemaining >= 0
-                text: "API " + HypixelApi.rateRemaining + "/" + HypixelApi.rateLimit
-                color: root.secondaryTextColor
-                font.pixelSize: 9
-                font.weight: Font.Medium
+                Layout.preferredHeight: Theme.s(20)
+                Layout.preferredWidth: rateText.implicitWidth + Theme.s(10)
+                radius: Theme.s(5)
+                color: Theme.surface0
+                Text {
+                    id: rateText
+                    anchors.centerIn: parent
+                    text: "API " + HypixelApi.rateRemaining + "/" + HypixelApi.rateLimit
+                    color: Theme.subtext0
+                    font.family: Theme.monoFontFamily
+                    font.pixelSize: Theme.sp(10)
+                    font.weight: Font.Medium
+                }
             }
         }
     }

@@ -328,30 +328,24 @@ void OverlayRenderer::renderToasts(const float deltaSeconds, const float uiScale
         const float y = display.y - 24.0F * uiScale - height -
                         static_cast<float>(index) * (height + gap);
         const ImVec2 min(x, y), max(x + width, y + height);
-        draw->AddRectFilled(ImVec2(min.x + 4.0F * uiScale, min.y + 7.0F * uiScale),
-                            ImVec2(max.x + 4.0F * uiScale, max.y + 7.0F * uiScale),
-                            IM_COL32(0, 0, 0, 75), 15.0F * uiScale);
-        draw->AddRectFilled(min, max, IM_COL32(36, 24, 30, 246), 15.0F * uiScale);
-        const ImU32 accent = IM_COL32(255, 92, 104, 255);
+        const float cardR = 12.0F * uiScale;
+        draw->AddRectFilled(min, max, IM_COL32(38, 24, 34, 244), cardR);
+        const ImU32 accent = IM_COL32(243, 139, 168, 255); // Catppuccin Mocha Red
         const float warningPulse = 0.5F + 0.5F * static_cast<float>(
             std::sin(ImGui::GetTime() * 6.2));
-        const int warningAlpha = static_cast<int>(120.0F + warningPulse * 125.0F);
-        const float warningThickness = (1.4F + warningPulse * 1.4F) * uiScale;
-        draw->AddRect(ImVec2(min.x - 2.0F * uiScale, min.y - 2.0F * uiScale),
-                      ImVec2(max.x + 2.0F * uiScale, max.y + 2.0F * uiScale),
-                      IM_COL32(255, 58, 76, warningAlpha), 17.0F * uiScale, 0,
-                      warningThickness);
-        draw->AddRect(ImVec2(min.x - 4.0F * uiScale, min.y - 4.0F * uiScale),
-                      ImVec2(max.x + 4.0F * uiScale, max.y + 4.0F * uiScale),
-                      IM_COL32(255, 58, 76,
-                          static_cast<int>(warningAlpha * 0.28F)),
-                      19.0F * uiScale, 0, 1.0F * uiScale);
+        const int warningAlpha = static_cast<int>(135.0F + warningPulse * 115.0F);
+        const float warningThickness = (1.3F + warningPulse * 0.9F) * uiScale;
+        const float warnInset = warningThickness * 0.5F + 0.25F;
+        draw->AddRect(ImVec2(min.x + warnInset, min.y + warnInset),
+                      ImVec2(max.x - warnInset, max.y - warnInset),
+                      IM_COL32(243, 139, 168, warningAlpha),
+                      std::max(1.0F, cardR - warnInset), 0, warningThickness);
         draw->AddCircleFilled(ImVec2(min.x + 20.0F * uiScale, min.y + 18.0F * uiScale),
-                              10.0F * uiScale, accent);
+                              9.5F * uiScale, accent);
         const ImVec2 exclamationSize = ImGui::CalcTextSize("!");
         draw->AddText(ImVec2(min.x + 20.0F * uiScale - exclamationSize.x * 0.5F,
                              min.y + 18.0F * uiScale - exclamationSize.y * 0.5F),
-                      IM_COL32(255, 255, 255, 255), "!");
+                      IM_COL32(17, 17, 27, 255), "!");
         const char* const name = contact.playerName[0U] == '\0'
             ? "Unknown player" : contact.playerName.data();
         const ImU32 nameColor = ImGui::ColorConvertFloat4ToU32(teamColor(contact.teamColor));
@@ -415,19 +409,27 @@ void OverlayRenderer::renderToasts(const float deltaSeconds, const float uiScale
         const float y = display.y - 24.0F * uiScale - height -
                         static_cast<float>(index + threatCount) * (height + gap);
         const ImVec2 min(x, y), max(x + width, y + height);
-        draw->AddRectFilled(ImVec2(min.x + 4.0F * uiScale, min.y + 7.0F * uiScale),
-                            ImVec2(max.x + 4.0F * uiScale, max.y + 7.0F * uiScale),
-                            IM_COL32(0, 0, 0, static_cast<int>(75.0F * eased)), 15.0F * uiScale);
-        draw->AddRectFilled(min, max, IM_COL32(28, 25, 36, static_cast<int>(242.0F * eased)),
-                            15.0F * uiScale);
-        const ImU32 accent = toast.enabled ? IM_COL32(87, 220, 126, 255)
-                                           : IM_COL32(255, 105, 115, 255);
-        draw->AddRectFilled(min, ImVec2(min.x + 5.0F * uiScale, max.y), accent,
-                            15.0F * uiScale, ImDrawFlags_RoundCornersLeft);
-        draw->AddCircleFilled(ImVec2(min.x + 29.0F * uiScale, min.y + height * 0.5F),
-                              10.0F * uiScale, accent);
-        draw->AddText(ImVec2(min.x + 50.0F * uiScale, min.y + 19.0F * uiScale),
-                      IM_COL32(245, 240, 252, static_cast<int>(255.0F * eased)),
+        const float toastR = 12.0F * uiScale;
+        const int bgAlpha = static_cast<int>(242.0F * eased);
+        draw->AddRectFilled(min, max, IM_COL32(24, 24, 37, bgAlpha), toastR); // Mocha mantle
+        const float toastInset = 0.5F * uiScale + 0.25F;
+        draw->AddRect(ImVec2(min.x + toastInset, min.y + toastInset),
+                      ImVec2(max.x - toastInset, max.y - toastInset),
+                      IM_COL32(49, 50, 68, bgAlpha), std::max(1.0F, toastR - toastInset), 0, std::max(1.0F, uiScale));
+        const ImU32 accent = toast.enabled
+            ? IM_COL32(166, 227, 161, static_cast<int>(255.0F * eased))   // Mocha Green
+            : IM_COL32(243, 139, 168, static_cast<int>(255.0F * eased));  // Mocha Red
+        const ImU32 accentContainer = toast.enabled
+            ? IM_COL32(166, 227, 161, static_cast<int>(46.0F * eased))
+            : IM_COL32(243, 139, 168, static_cast<int>(46.0F * eased));
+        draw->AddRectFilled(ImVec2(min.x + 12.0F * uiScale, min.y + (height - 28.0F * uiScale) * 0.5F),
+                            ImVec2(min.x + 40.0F * uiScale, min.y + (height + 28.0F * uiScale) * 0.5F),
+                            accentContainer, 8.0F * uiScale);
+        draw->AddCircleFilled(ImVec2(min.x + 26.0F * uiScale, min.y + height * 0.5F),
+                              5.0F * uiScale, accent, 20);
+        const ImVec2 labelSize = ImGui::CalcTextSize(toast.label.data());
+        draw->AddText(ImVec2(min.x + 50.0F * uiScale, min.y + (height - labelSize.y) * 0.5F),
+                      IM_COL32(205, 214, 244, static_cast<int>(255.0F * eased)), // Mocha text
                       toast.label.data());
     }
 }
