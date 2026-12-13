@@ -370,7 +370,7 @@ void OverlayManager::loadFeatureSettings()
     const QString savedNametagColor = normalizedRgbColor(settings.value(
         QStringLiteral("nametagPanelColor"), QStringLiteral("#101218")).toString());
     const QString savedAccentColor = normalizedRgbColor(settings.value(
-        QStringLiteral("clickGuiAccentColor"), QStringLiteral("#825DE8")).toString());
+        QStringLiteral("clickGuiAccentColor"), QStringLiteral("#8839EF")).toString());
     const QString savedTextGuiColor = normalizedRgbColor(settings.value(
         QStringLiteral("textGuiColor"), QStringLiteral("#7EE7FF")).toString());
     const QString savedFireballColor = normalizedRgbColor(settings.value(
@@ -391,7 +391,7 @@ void OverlayManager::loadFeatureSettings()
     m_nametagPanelColor = savedNametagColor.isEmpty()
         ? QStringLiteral("#101218") : savedNametagColor;
     m_clickGuiAccentColor = savedAccentColor.isEmpty()
-        ? QStringLiteral("#825DE8") : savedAccentColor;
+        ? QStringLiteral("#8839EF") : savedAccentColor;
     m_textGuiColor = savedTextGuiColor.isEmpty()
         ? QStringLiteral("#7EE7FF") : savedTextGuiColor;
     m_fireballEspColor = savedFireballColor.isEmpty()

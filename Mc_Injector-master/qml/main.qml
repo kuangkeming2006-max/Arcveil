@@ -14,27 +14,29 @@ ApplicationWindow {
     property bool startupReady: false
     visible: startupReady
     title: "Arcveil"
-    color: backgroundColor
+    color: Theme.crust
     // Keep the real Windows caption, snap targets and DPI-aware resize frame.
     flags: Qt.Window
     readonly property int chromeHeight: 0
 
-    readonly property bool darkTheme: AppSettings.darkTheme
-    readonly property color backgroundColor: darkTheme ? "#0F1217" : "#F5F3F8"
-    readonly property color surfaceColor: darkTheme ? "#191D24" : "#FFFFFF"
-    readonly property color surfaceElevatedColor: darkTheme ? "#222730" : "#FFFFFF"
-    readonly property color surfaceVariant: darkTheme ? "#292E37" : "#ECE8F0"
-    readonly property color primaryColor: darkTheme ? "#C9B7FF" : "#6750A4"
-    readonly property color primaryContainer: darkTheme ? "#493B68" : "#EADDFF"
-    readonly property color primaryContainerText: darkTheme ? "#F0E8FF" : "#21005D"
-    readonly property color textColor: darkTheme ? "#F1EEF4" : "#1D1B20"
-    readonly property color secondaryTextColor: darkTheme ? "#C9C3CF" : "#49454F"
-    readonly property color outlineColor: darkTheme ? "#97919D" : "#79747E"
-    readonly property color outlineVariantColor: darkTheme ? "#3C4049" : "#DED8E2"
-    readonly property color hoverColor: darkTheme ? "#30343D" : "#E3DDE7"
-    readonly property color selectedIconColor: darkTheme ? "#5B4B7D" : "#D7C7F5"
-    readonly property color primaryForegroundColor: darkTheme ? "#24163E" : "#FFFFFF"
-    readonly property color primaryContainerMutedText: darkTheme ? "#D4C4F4" : "#4F378B"
+    // Canonical Catppuccin x M3 tokens mapped cleanly to legacy host property names
+    readonly property bool darkTheme: Theme.dark
+    readonly property color backgroundColor: Theme.crust
+    readonly property color surfaceColor: Theme.base
+    readonly property color surfaceElevatedColor: Theme.mantle
+    readonly property color surfaceVariant: Theme.surface0
+    readonly property color primaryColor: Theme.accent
+    readonly property color primaryContainer: Theme.accentContainer
+    readonly property color primaryContainerText: Theme.onAccentContainer
+    readonly property color textColor: Theme.text
+    readonly property color secondaryTextColor: Theme.subtext0
+    readonly property color outlineColor: Theme.overlay0
+    readonly property color outlineVariantColor: Theme.divider
+    readonly property color hoverColor: Theme.hoverOverlay
+    readonly property color selectedIconColor: Theme.accentContainer
+    readonly property color primaryForegroundColor: Theme.onAccent
+    readonly property color primaryContainerMutedText: Theme.accentMutedText
+
     property bool windowPersistenceReady: false
     property bool exitConfirmed: false
     readonly property var menuHotkeyOptions: [
@@ -47,10 +49,7 @@ ApplicationWindow {
         { "label": "F10", "value": 121 },
         { "label": "F12", "value": 123 }
     ]
-    // Material desktop navigation panes commonly sit around 220–240 px. Keep
-    // a useful, bounded resize range instead of tying the rail to a percentage
-    // of an ultrawide display. The final clamp always leaves 720 px for content.
-    readonly property real defaultNavigationPaneWidth: 232
+    readonly property real defaultNavigationPaneWidth: 236
     readonly property real minimumNavigationPaneWidth: 208
     readonly property real maximumNavigationPaneWidth: 320
     property real requestedNavigationPaneWidth: AppSettings.navigationPaneWidth
@@ -61,9 +60,6 @@ ApplicationWindow {
                                                                                width - 720))))
     readonly property bool hasSelectedProcess: ProcessScanner.selectedPid !== 0
                                                || OverlayManager.targetPid !== 0
-    // Error is a first-class session state: the target and its diagnostics stay
-    // visible until the user explicitly retries, browses, or detaches. Browsing
-    // never tears down a healthy resident Agent.
     readonly property bool sessionAvailable: OverlayManager.attached
                                              || OverlayManager.state === OverlayManager.Error
     property bool browsingProcesses: false
@@ -78,26 +74,49 @@ ApplicationWindow {
     readonly property var setupNavigationItems: [
         { "icon": "⌕", "label": "Scanner", "description": "Discover Java processes", "route": "scanner" },
         { "icon": "i", "label": "About", "description": "Arcveil · " + MappingService.internalVersion, "route": "about" },
-        { "icon": "⚙", "label": "Settings", "description": "Discovery preferences", "route": "settings" }
+        { "icon": "⚙", "label": "Settings", "description": "Theme & discovery", "route": "settings" }
     ]
-    // Process-specific information architecture. Hypixel is intentionally a
-    // separate network tool; local world diagnostics live under ESP.
     readonly property var featureNavigationItems: [
-        { "icon": "⌂", "label": "Main", "description": "Session status and controls", "route": "main" },
-        { "icon": "P", "label": "Player Status", "description": "Identity, health and skin", "route": "player" },
-        { "icon": "◆", "label": "Config", "description": "Save and restore settings", "route": "config" },
-        { "icon": "H", "label": "Hypixel", "description": "Official API statistics", "route": "hypixel" },
-        { "icon": "⚙", "label": "Settings", "description": "Runtime preferences", "route": "settings" }
+        { "icon": "⌂", "label": "Main", "description": "Session & controls", "route": "main" },
+        { "icon": "P", "label": "Player Status", "description": "Identity, health & skin", "route": "player" },
+        { "icon": "◆", "label": "Config", "description": "Profiles & presets", "route": "config" },
+        { "icon": "H", "label": "Hypixel", "description": "Official API stats", "route": "hypixel" },
+        { "icon": "⚙", "label": "Settings", "description": "Theme & runtime", "route": "settings" }
     ]
     readonly property var navigationItems: workspaceUnlocked
-                                                    ? featureNavigationItems
-                                                    : setupNavigationItems
+                                           ? featureNavigationItems
+                                           : setupNavigationItems
 
     property string activeRoute: "scanner"
+    property int lastRouteIndex: 0
+    property real routeSlideDirection: 1.0
     onActiveRouteChanged: {
         Lifecycle.record("navigation: " + activeRoute)
+        const nextIdx = pageIndexForRoute(activeRoute)
+        routeSlideDirection = nextIdx >= lastRouteIndex ? 1.0 : -1.0
+        lastRouteIndex = nextIdx
         Qt.callLater(function() { pageEnterAnimation.restart() })
     }
+
+    // Section 5.2 & 6.2: Global theme crossfade via high-DPI snapshot overlay (220ms OutCubic)
+    function applyThemeTransition(mutateFn) {
+        if (Theme.smokeTestMode || !visible) {
+            mutateFn()
+            return
+        }
+        shellRoot.grabToImage(function(result) {
+            if (result && result.url.toString().length > 0) {
+                themeFadeOverlay.source = result.url
+                themeFadeOverlay.opacity = 1.0
+                themeFadeOverlay.visible = true
+                mutateFn()
+                themeFadeAnim.restart()
+            } else {
+                mutateFn()
+            }
+        })
+    }
+
     property alias autoRefresh: autoRefreshBinding.value
     QtObject {
         id: autoRefreshBinding
@@ -106,10 +125,6 @@ ApplicationWindow {
                             AppSettings.processAutoRefresh = value
     }
     property var pendingProcess: ({})
-    // Scan feedback remains long enough to read, then collapses out of the
-    // layout with a small upward rebound. It is deliberately independent from
-    // statusMessage so the model can retain useful diagnostics without pinning
-    // an empty strip above the process cards.
     property bool scanFeedbackVisible: false
 
     function menuHotkeyIndex(virtualKey) {
@@ -134,6 +149,7 @@ ApplicationWindow {
     onRequestedNavigationPaneWidthChanged: navigationWidthSave.restart()
     onWidthChanged: if (windowPersistenceReady) windowSizeSave.restart()
     onHeightChanged: if (windowPersistenceReady) windowSizeSave.restart()
+    onVisibleChanged: if (visible) Theme.syncWindowChrome(app)
     onClosing: function(close) {
         Lifecycle.record("main window close requested")
         if ((OverlayManager.attached || OverlayManager.busy) && !exitConfirmed) {
@@ -146,32 +162,73 @@ ApplicationWindow {
         Lifecycle.requestExit("main window accepted close")
     }
 
-    Dialog {
+    Popup {
         id: confirmExitDialog
+        parent: Overlay.overlay
         anchors.centerIn: parent
-        width: 430
+        width: Math.min(Theme.s(420), app.width - Theme.s(64))
+        implicitHeight: exitCol.implicitHeight + Theme.s(44)
         modal: true
-        title: "Close Arcveil?"
-        standardButtons: Dialog.Cancel | Dialog.Ok
-        Label {
-            width: parent.width
-            wrapMode: Text.WordWrap
-            text: "Closing will disconnect the current game overlay. Choose Cancel to keep the session running."
+        focus: true
+        padding: 0
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        Overlay.modal: Rectangle {
+            color: Theme.scrim
+            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         }
-        onAccepted: {
-            app.exitConfirmed = true
-            app.close()
+        background: Rectangle {
+            radius: Theme.s(14)
+            color: Theme.base
+            border.width: 1
+            border.color: Theme.divider
+        }
+        contentItem: ColumnLayout {
+            id: exitCol
+            anchors.fill: parent
+            anchors.margins: Theme.s(20)
+            spacing: Theme.s(12)
+            Text {
+                text: "Close Arcveil?"
+                color: Theme.text
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sp(16)
+                font.weight: Font.DemiBold
+            }
+            Text {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: "Closing will disconnect the current game overlay. Choose Cancel to keep the session running."
+                color: Theme.subtext0
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.sp(13)
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: Theme.s(4)
+                spacing: Theme.s(8)
+                Item { Layout.fillWidth: true }
+                MaterialButton {
+                    text: "Cancel"
+                    variant: "ghost"
+                    onClicked: confirmExitDialog.close()
+                }
+                MaterialButton {
+                    text: "Disconnect & close"
+                    variant: "tonal_danger"
+                    onClicked: {
+                        app.exitConfirmed = true
+                        confirmExitDialog.close()
+                        app.close()
+                    }
+                }
+            }
         }
     }
 
-    Component.onCompleted: windowPersistenceReady = true
-
-    Behavior on color {
-        ColorAnimation {
-            duration: 320
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: [0.2, 0.0, 0.0, 1.0, 1.0, 1.0]
-        }
+    Component.onCompleted: {
+        windowPersistenceReady = true
+        Theme.syncWindowChrome(app)
     }
 
     Timer {
@@ -191,9 +248,6 @@ ApplicationWindow {
         }
     }
 
-    // This is phase progress, not a fabricated byte/percent counter. Each
-    // value represents a controller milestone; WaitingForOpenGL also gets a
-    // moving segment because its duration depends entirely on the next frame.
     readonly property bool injectionInProgress:
         OverlayManager.state === OverlayManager.Validating
         || OverlayManager.state === OverlayManager.StartingIpc
@@ -243,18 +297,12 @@ ApplicationWindow {
     }
 
     function pageIndexForRoute(route) {
-        if (route === "config")
-            return 1
-        if (route === "main")
-            return 2
-        if (route === "hypixel")
-            return 3
-        if (route === "player")
-            return 4
-        if (route === "about")
-            return 5
-        if (route === "settings")
-            return 6
+        if (route === "config") return 1
+        if (route === "main") return 2
+        if (route === "hypixel") return 3
+        if (route === "player") return 4
+        if (route === "about") return 5
+        if (route === "settings") return 6
         return 0
     }
 
@@ -297,8 +345,6 @@ ApplicationWindow {
         target: OverlayManager
 
         function onTargetExited() {
-            // A dead target has no session to return to. Keep the scanner route
-            // explicit even if the subsequent retry transitions through Error.
             app.browsingProcesses = true
             app.activeRoute = "scanner"
             ProcessScanner.refreshOnce()
@@ -306,8 +352,6 @@ ApplicationWindow {
 
         function onStateChanged() {
             if (OverlayManager.state === OverlayManager.WaitingForOpenGL) {
-                // HELLO has been authenticated: reveal the process workspace
-                // and lead with its live-data overview while OpenGL starts.
                 app.browsingProcesses = false
                 app.activeRoute = "main"
             } else if (OverlayManager.state === OverlayManager.Active) {
@@ -332,9 +376,6 @@ ApplicationWindow {
     Timer {
         interval: 5000
         repeat: true
-        // Wait five seconds *after* the previous five-second scan completes.
-        // This prevents an always-busy loop and gives the result chip time to
-        // finish its disappearance animation.
         running: app.autoRefresh && !ProcessScanner.refreshing
         onTriggered: ProcessScanner.refresh()
     }
@@ -346,115 +387,168 @@ ApplicationWindow {
         onTriggered: app.scanFeedbackVisible = false
     }
 
-    Rectangle {
-        anchors.fill: parent
-        color: app.backgroundColor
-    }
-
-    WindowChrome { id: windowChrome; host: app }
-
-    NavigationRail {
-        id: navigationRail
-        host: app
-        anchors.top: windowChrome.bottom
-        onRouteRequested: function(route) { app.activeRoute = route }
-        onBrowseRequested: app.browseProcesses()
-        onReturnRequested: app.returnToSession()
-        onClearSelectionRequested: app.clearScannerSelection()
-        onCancelAttachRequested: OverlayManager.cancelAttach()
-        onPaneWidthRequested: function(paneWidth) { app.requestedNavigationPaneWidth = paneWidth }
-        onPaneWidthCommitted: AppSettings.navigationPaneWidth = app.requestedNavigationPaneWidth
-    }
-
+    // Outer shell canvas in Catppuccin crust (Tier 1)
     Item {
-        id: workspace
-        anchors.left: navigationRail.right
-        anchors.right: parent.right
-        anchors.top: windowChrome.bottom
-        anchors.bottom: actionBar.top
-        transformOrigin: Item.Center
+        id: shellRoot
+        anchors.fill: parent
 
-        SequentialAnimation {
-            id: pageEnterAnimation
-            PropertyAction { target: workspace; property: "opacity"; value: 0.72 }
-            PropertyAction { target: workspace; property: "scale"; value: 0.982 }
-            ParallelAnimation {
-                NumberAnimation {
-                    target: workspace
-                    property: "opacity"
-                    to: 1
-                    duration: 330
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
-                }
-                NumberAnimation {
-                    target: workspace
-                    property: "scale"
-                    to: 1
-                    duration: 420
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
-                }
-            }
+        Rectangle {
+            anchors.fill: parent
+            color: Theme.crust
         }
 
-        StackLayout {
-            anchors.fill: parent
-            currentIndex: app.pageIndexForRoute(app.activeRoute)
+        WindowChrome { id: windowChrome; host: app }
 
-            // Process Scanner -------------------------------------------------
-            ProcessScannerPage {
+        NavigationRail {
+            id: navigationRail
+            host: app
+            anchors.top: windowChrome.bottom
+            onRouteRequested: function(route) { app.activeRoute = route }
+            onBrowseRequested: app.browseProcesses()
+            onReturnRequested: app.returnToSession()
+            onClearSelectionRequested: app.clearScannerSelection()
+            onCancelAttachRequested: OverlayManager.cancelAttach()
+            onPaneWidthRequested: function(paneWidth) { app.requestedNavigationPaneWidth = paneWidth }
+            onPaneWidthCommitted: AppSettings.navigationPaneWidth = app.requestedNavigationPaneWidth
+        }
+
+        // Main embedded workspace card (Section 3.3A: 8px breathing inset on crust, 14px radius, 1px divider)
+        Rectangle {
+            id: workspaceCard
+            anchors.left: navigationRail.right
+            anchors.right: parent.right
+            anchors.top: windowChrome.bottom
+            anchors.bottom: parent.bottom
+            anchors.topMargin: 8
+            anchors.rightMargin: 8
+            anchors.bottomMargin: 8
+            radius: Theme.s(14)
+            antialiasing: true
+            color: Theme.base
+            border.width: 1
+            border.color: Theme.divider
+            clip: true
+
+            // Optional micro-texture (solid | dots | ambient) cleanly inside rounded base canvas
+            CanvasBackdrop {
+                anchors.fill: parent
+                anchors.margins: 1
+            }
+
+            Item {
+                id: workspace
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: actionBar.top
+                clip: true
+
+                property real slideOffset: 0
+                transform: Translate { y: workspace.slideOffset }
+
+                // Section 5.2: Bidirectional 200ms OutCubic 8px page transition
+                SequentialAnimation {
+                    id: pageEnterAnimation
+                    PropertyAction { target: workspace; property: "opacity"; value: 0.72 }
+                    PropertyAction {
+                        target: workspace
+                        property: "slideOffset"
+                        value: 8 * app.routeSlideDirection
+                    }
+                    ParallelAnimation {
+                        NumberAnimation {
+                            target: workspace
+                            property: "opacity"
+                            to: 1.0
+                            duration: 200
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
+                        }
+                        NumberAnimation {
+                            target: workspace
+                            property: "slideOffset"
+                            to: 0
+                            duration: 200
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
+                        }
+                    }
+                }
+
+                StackLayout {
+                    anchors.fill: parent
+                    currentIndex: app.pageIndexForRoute(app.activeRoute)
+
+                    ProcessScannerPage {
+                        host: app
+                        workspaceWidth: workspace.width
+                        onAttachRequested: function(pid) { app.openAttachDialog(pid) }
+                    }
+
+                    ConfigWorkspacePage { host: app }
+
+                    SessionDashboardPage {
+                        host: app
+                        onBrowseRequested: app.browseProcesses()
+                        onAttachRequested: function(pid) { OverlayManager.attachToProcess(pid) }
+                        onDetachRequested: OverlayManager.detach()
+                        onCancelAttachRequested: OverlayManager.cancelAttach()
+                    }
+
+                    HypixelPage { host: app }
+
+                    PlayerStatusPage {
+                        surfaceColor: app.surfaceElevatedColor
+                        textColor: app.textColor
+                        secondaryTextColor: app.secondaryTextColor
+                        primaryColor: app.primaryColor
+                    }
+
+                    AboutPage { host: app }
+
+                    SettingsPage {
+                        host: app
+                        onMappingConsoleRequested: mappingConsole.open()
+                        onAutoRefreshRequested: function(enabled) { app.autoRefresh = enabled }
+                    }
+                }
+            }
+
+            SessionActionBar {
+                id: actionBar
                 host: app
-                workspaceWidth: workspace.width
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
                 onAttachRequested: function(pid) { app.openAttachDialog(pid) }
             }
+        }
+    }
 
-            // Saved feature configurations ----------------------------------
-            ConfigWorkspacePage { host: app }
-
-            // Main / session dashboard ---------------------------------------
-            SessionDashboardPage {
-                host: app
-                onBrowseRequested: app.browseProcesses()
-                onAttachRequested: function(pid) { OverlayManager.attachToProcess(pid) }
-                onDetachRequested: OverlayManager.detach()
-                onCancelAttachRequested: OverlayManager.cancelAttach()
-            }
-
-            // Hypixel official API -------------------------------------------
-            HypixelPage { host: app }
-
-            // Player identity / skin ----------------------------------------
-            PlayerStatusPage {
-                surfaceColor: app.surfaceColor
-                textColor: app.textColor
-                secondaryTextColor: app.secondaryTextColor
-                primaryColor: app.primaryColor
-            }
-
-            // About ---------------------------------------------------------
-            AboutPage { host: app }
-
-            // Settings -------------------------------------------------------
-            SettingsPage {
-                host: app
-                onMappingConsoleRequested: mappingConsole.open()
-                onAutoRefreshRequested: function(enabled) { app.autoRefresh = enabled }
+    // High-DPI snapshot crossfade layer for 220ms OutCubic global theme transitions
+    Image {
+        id: themeFadeOverlay
+        anchors.fill: parent
+        z: 9999
+        visible: false
+        smooth: true
+        cache: false
+        NumberAnimation {
+            id: themeFadeAnim
+            target: themeFadeOverlay
+            property: "opacity"
+            from: 1.0
+            to: 0.0
+            duration: 220
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
+            onFinished: {
+                themeFadeOverlay.visible = false
+                themeFadeOverlay.source = ""
             }
         }
     }
 
-    SessionActionBar {
-        id: actionBar
-        host: app
-        anchors.left: navigationRail.right
-        onAttachRequested: function(pid) { app.openAttachDialog(pid) }
-    }
-
-
-    // Material 3 snackbar: completion is announced only after the native
-    // renderer reports RENDERER_READY (OverlayManager.Active), not merely when
-    // the DLL handshake succeeds.
     InjectionSnackbar { id: injectionSnackbar; host: app }
 
     MappingProgressWindow { id: mappingProgressWindow; host: app }

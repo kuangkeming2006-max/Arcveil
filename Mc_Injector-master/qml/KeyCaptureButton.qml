@@ -7,17 +7,34 @@ FocusScope {
 
     property int virtualKey: 222
     property bool capturing: false
-    property color primaryColor: "#6750A4"
-    property color surfaceColor: "#FFFBFE"
-    property color textColor: "#1D1B20"
+    property color primaryColor: Theme.accent
+    property color surfaceColor: Theme.inputBg
+    property color textColor: Theme.text
+    property real hoverProgress: captureMouse.containsMouse ? 1.0 : 0.0
+    property real pressProgress: captureMouse.pressed ? 1.0 : 0.0
     signal keyCaptured(int virtualKey)
 
-    implicitWidth: 190
-    implicitHeight: 48
+    implicitWidth: Theme.s(164)
+    implicitHeight: Theme.s(36)
     activeFocusOnTab: true
 
     onVisibleChanged: if (!visible && capturing) HotkeyCapture.cancelCapture()
     Component.onDestruction: if (capturing) HotkeyCapture.cancelCapture()
+
+    Behavior on hoverProgress {
+        NumberAnimation {
+            duration: 155
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
+        }
+    }
+    Behavior on pressProgress {
+        NumberAnimation {
+            duration: 115
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1.0, 1.0]
+        }
+    }
 
     function keyLabel(key) {
         const names = {
@@ -59,35 +76,39 @@ FocusScope {
     Rectangle {
         id: container
         anchors.fill: parent
-        radius: 16
-        color: root.capturing ? "#EADDFF" : root.surfaceColor
-        border.width: root.activeFocus || root.capturing ? 2 : 1
-        border.color: root.activeFocus || root.capturing ? root.primaryColor : "#CAC4D0"
-        scale: captureMouse.pressed ? 0.985 : 1.0
+        radius: Theme.s(10)
+        antialiasing: true
+        color: root.capturing ? Theme.accentContainer : Theme.inputBg
+        border.width: root.activeFocus || root.capturing ? 1.5 : 1
+        border.color: root.activeFocus || root.capturing
+                      ? Theme.accent
+                      : (root.hoverProgress > 0.1 ? Theme.surface2 : Theme.divider)
+        scale: 1.0 - root.pressProgress * 0.02
 
-        Behavior on color { ColorAnimation { duration: 180 } }
-        Behavior on border.color { ColorAnimation { duration: 180 } }
-        Behavior on scale {
-            NumberAnimation {
-                duration: 220
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]
-            }
+        Behavior on color { ColorAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        Behavior on border.color { ColorAnimation { duration: 160; easing.type: Easing.OutCubic } }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: container.radius
+            color: root.capturing ? Theme.accent : Theme.text
+            opacity: root.hoverProgress * 0.07 + root.pressProgress * 0.05
         }
 
         RippleEffect {
             id: ripple
             anchors.fill: parent
             cornerRadius: container.radius
-            rippleColor: root.primaryColor
-            peakOpacity: 0.13
+            rippleColor: Theme.accent
+            peakOpacity: 0.14
         }
 
         Text {
             anchors.centerIn: parent
             text: root.capturing ? "Press a key…" : root.keyLabel(root.virtualKey)
-            color: root.capturing ? "#21005D" : root.textColor
-            font.pixelSize: 13
+            color: root.capturing ? Theme.onAccentContainer : Theme.text
+            font.family: Theme.monoFontFamily
+            font.pixelSize: Theme.sp(12)
             font.weight: Font.DemiBold
         }
     }
@@ -95,11 +116,12 @@ FocusScope {
     MouseArea {
         id: captureMouse
         anchors.fill: parent
+        hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onPressed: function(mouse) {
             ripple.burst(mouse.x, mouse.y)
         }
-        onClicked: function(mouse) {
+        onClicked: {
             HotkeyCapture.beginCapture()
             root.capturing = true
         }

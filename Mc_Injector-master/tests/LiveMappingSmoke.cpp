@@ -16,6 +16,22 @@ struct LiveMappingSmoke {
         if (QCoreApplication::arguments().size() == 3)
             service->m_probe = QCoreApplication::arguments().at(2);
     }
+    // An authored SRG match is independently revalidated on each attach. Its
+    // compact evidence cannot serve as a structural cache reference.
+    static bool verifiedLunarForge(MappingService *service) {
+        const auto &t = service->m_transaction;
+        const auto &context = t->verifiedRuntimeContext;
+        const auto first = service->m_authoredIdentity.value("bindingIdentity").toString();
+        const auto last = service->m_validation.value("identity").toObject();
+        return context.value("transactionId") == t->transactionId &&
+               context.value("family") == "Lunar" && context.value("minecraftVersion") == "1.8.9" &&
+               context.value("dictionaryId") == "minecraft-1.8.9-lunar-srg" &&
+               context.value("validationMode") == "authored-metadata" &&
+               context.value("versionVerified").toBool() && context.value("liveValidated").toBool() &&
+               context.value("finalChecked").toBool() && first.size() == 64 &&
+               last.value("bindingIdentity") == first && !t->cacheHit &&
+               t->detailCaptureCalls == 0 && t->autoResolveCalls == 0;
+    }
     static QJsonObject receipt(MappingService *service) {
         const auto &t = service->m_transaction;
         return {{"cacheHit", t->cacheHit}, {"autoResolveCalls", t->autoResolveCalls},
@@ -48,6 +64,7 @@ int main(int argc, char **argv) {
     cache.setAutoRemove(false);
     const auto cachePath = qEnvironmentVariable("ARCVEIL_LIVE_CACHE", cache.path());
     const auto scenario = qEnvironmentVariable("ARCVEIL_LIVE_SCENARIO", "cold-and-same-pid");
+    const bool lunarAuthored = scenario == "lunar-forge-authored";
     const bool rejectLoader = qEnvironmentVariableIsSet("ARCVEIL_LIVE_REJECT_LOADER");
     const auto cycles = qMax(1, qEnvironmentVariableIntValue("ARCVEIL_LIVE_CYCLES") == 0 ? 2 : qEnvironmentVariableIntValue("ARCVEIL_LIVE_CYCLES"));
     const auto observeMs=qBound(0,qEnvironmentVariableIntValue("ARCVEIL_LIVE_OBSERVE_MS"),10000);
@@ -55,11 +72,13 @@ int main(int argc, char **argv) {
     std::printf("LIVE_CACHE %s\n", cachePath.toUtf8().constData());
     LiveMappingSmoke::cache(manager.mappingService(), cachePath);
     bool finished = false, passed = false;
-    int cycle = 1, automaticCalls = 0, cacheHits = 0;
+    int cycle = 1, automaticCalls = 0, cacheHits = 0, promotions = 0;
+    QString previousTransaction;
     bool awaitingDetach = false;
     QObject::connect(manager.mappingService(), &MappingService::eventReceived,
                      [&](const QJsonObject &event) {
                          if (event.value("event") == "AUTO_RESOLVE") ++automaticCalls;
+                         if (event.value("event") == "CACHE_PROMOTE") ++promotions;
                          if (event.value("event") == "CACHE_LOOKUP" && event.value("hit").toBool()) ++cacheHits;
                          if (rejectLoader && event.value("event") == "validation" && event.value("stage") == "verified")
                              LiveMappingSmoke::rejectLoader(manager.mappingService());
@@ -119,12 +138,20 @@ int main(int argc, char **argv) {
             receipt["mappingState"] = manager.mappingState();
             receipt["rendererActive"] = manager.rendererActive();
             receipt["transactionId"] = manager.transactionId();
+            if (lunarAuthored) {
+                const bool verified = LiveMappingSmoke::verifiedLunarForge(manager.mappingService()) &&
+                    automaticCalls == 0 && cacheHits == 0 && promotions == 0 &&
+                    !manager.transactionId().isEmpty() && previousTransaction != manager.transactionId();
+                std::printf("LUNAR_AUTHORED cycle=%d verified=%d\n", cycle, verified);
+                if (!verified) { stop(false); return; }
+                previousTransaction = manager.transactionId();
+            }
             std::printf("%s\n", QJsonDocument(receipt).toJson(QJsonDocument::Compact).constData());
             std::printf("ATTACH_ACCEPTANCE cycle=%d autoResolveCalls=%d cacheHits=%d transaction=%s\n",
                 cycle, automaticCalls, cacheHits, manager.transactionId().toUtf8().constData());
             std::printf("AGENT_MAPPING profile=%s state=%s renderer=%d\n", manager.mappingProfile().toUtf8().constData(), manager.mappingState().toUtf8().constData(), manager.rendererActive());
             std::fflush(stdout);
-            const bool expectHit = cycle > 1 || scenario.startsWith("restart") ||
+            const bool expectHit = (!lunarAuthored && cycle > 1) || scenario.startsWith("restart") ||
                 scenario.startsWith("same-pid") || scenario.startsWith("legacy-proof");
             if (expectHit && (automaticCalls != 0 || cacheHits == 0 ||
                 !receipt.value("cacheHit").toBool() || receipt.value("detailCaptureCalls").toInt() != 0)) stop(false);

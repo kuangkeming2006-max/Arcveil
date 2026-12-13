@@ -21,6 +21,7 @@
 | ProcessScanner | QAbstractListModel、扫描结果、selectedPid、refreshing、scanProgress；异步扫描 |
 | StartupLoader / ApplicationLifecycle | splash/main 加载、startupReady、退出与记录 |
 | AppSettings / ApiKeyStore | UI 设置、API key 保存与配置变化通知 |
+| ThemeManager | QML 单例 Theme，读取 AppSettings 的主题、强调色、背景纹理及界面缩放，提供颜色、尺寸和窗口标题栏同步 |
 | HypixelApiClient / PlayerStatsService | 手工玩家查询与发现玩家队列查询；网络结果交给 OverlayManager |
 | BlacklistService | 黑名单持久化、身份观测、与 Agent 同步 |
 | SkinProfileService / SkinCuboidGeometry / SkinImage | 皮肤数据与 Qt Quick3D 几何/图像处理 |
@@ -29,7 +30,7 @@
 
 ## Qt/QML 和服务调用
 
-`main.cpp` 注册 `McOverlay 1.0` 的 ProcessScanner、OverlayManager、HotkeyCapture、HypixelApi、ApiKeys、AppSettings、SkinProfile、Blacklist；
+`main.cpp` 注册 `McOverlay 1.0` 的 ProcessScanner、OverlayManager、HotkeyCapture、HypixelApi、ApiKeys、AppSettings、Theme、SkinProfile、Blacklist；
 SkinCuboidGeometry 为可实例化 QML 类型。Lifecycle 是 context property，PlayerStatsService 与 MediaSessionService 不在该 singleton 注册列表中。
 
 典型链：QML attachToProcess → OverlayManager 启动 helper → HELLO 验证 → WaitingForOpenGL/Active 通知 UI。

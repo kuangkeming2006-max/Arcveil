@@ -15,7 +15,8 @@
 | --- | --- | --- | --- | --- |
 | qml-ui → controller 会话 | 启停、显示状态、编辑设置 | `OverlayManager` singleton；`attachToProcess/detach/refreshBedCache/saveConfig/applyConfig/removeConfig`；`state/attached/busy/targetPid/gameState*/feature properties` | `P/src/OverlayManager.h` 的 Q_PROPERTY、Q_INVOKABLE、slots、NOTIFY；`P/src/main.cpp` 注册 `McOverlay 1.0` | 否；先读元对象声明 |
 | qml-ui → controller 进程模型 | 扫描、选择、卡片显示 | `ProcessScanner` 的 model roles、`selectedPid/refreshing/scanProgress`，`refresh/selectProcess/processForPid` | `P/src/ProcessScanner.h`；`qml/ProcessCard.qml` 的 `selectRequested/attachRequested` | 否 |
-| qml-ui → controller 服务 | 主题、窗口设置、API 查询、皮肤、黑名单、热键捕获 | `AppSettings`、`ApiKeys`、`HypixelApi`、`SkinProfile`、`Blacklist`、`HotkeyCapture`；`SkinCuboidGeometry` | `P/src/main.cpp:148–164` 的注册；同名服务 header（ApiKeys 对应 ApiKeyStore） | 否；按实际属性只读一个服务 header |
+| qml-ui → controller 服务 | 窗口设置、API 查询、皮肤、黑名单、热键捕获 | `AppSettings`、`ApiKeys`、`HypixelApi`、`SkinProfile`、`Blacklist`、`HotkeyCapture`；`SkinCuboidGeometry` | `P/src/main.cpp` 的注册；同名服务 header（ApiKeys 对应 ApiKeyStore） | 否；按实际属性只读一个服务 header |
+| qml-ui → controller 主题 | 控制器配色、缩放、纹理和标题栏 | `Theme` 单例提供调色板、`themeChanged` 和 `syncWindowChrome`。设置页通过 `AppSettings` 写入偏好 | `P/src/ThemeManager.h`、`P/src/AppSettings.h`、`P/src/main.cpp` 单例注册区 | 不依赖游戏内 ImGui 调色板或 IPC |
 | controller → qml-ui | 启动窗口、标记启动完成 | `qrc:/qml/Startup.qml`、`qrc:/qml/main.qml`；根对象 `startupReady`，splash 的 `phaseText/completed/failed` | `P/src/StartupLoader.cpp::loadMain/showMain/fail`；QML 根属性 | 否；启动任务可读根对象绑定区 |
 | qml-ui → controller lifecycle | 退出和生命周期事件记录 | context property `Lifecycle` 的 `requestExit/record` | `P/src/ApplicationLifecycle.h`、`main.cpp` 的 `setContextProperty` | 否 |
 | controller → ipc → agent-runtime | 控制注入后的会话和同步设置/网络结果 | 换行文本命令 `STATE/DETACH/FEATURE_STATE_V3` 等；并非 DLL 函数调用 | `OverlayManager::writeAgentCommand/send*Snapshot` → `IpcClient::run` 的 LineHandler → `AgentRuntime::handleControlLine` | 普通任务否；修改消息时允许对读两端对应分支 |

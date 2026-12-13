@@ -140,7 +140,7 @@ struct FeatureSettings final {
     std::uint32_t hypixelPanelColor = 0x000000U;
     std::uint32_t hypixelRailColor = 0x825DE8U;
     std::uint32_t nametagPanelColor = 0x101218U;
-    std::uint32_t clickGuiAccentColor = 0x825DE8U;
+    std::uint32_t clickGuiAccentColor = 0x8839EFU;
     std::uint32_t textGuiColor = 0x7EE7FFU;
     std::uint32_t fireballEspColor = 0xFF9D3DU;
     int nametagPanelOpacity = 82;

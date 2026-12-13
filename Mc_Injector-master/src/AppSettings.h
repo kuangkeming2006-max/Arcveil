@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QString>
 #include <QVariant>
 
 // Small, non-secret UI/runtime preferences. The Hypixel API key deliberately
@@ -19,6 +20,16 @@ class AppSettings final : public QObject
                    WRITE setProcessAutoRefresh NOTIFY processAutoRefreshChanged)
     Q_PROPERTY(bool darkTheme READ darkTheme
                    WRITE setDarkTheme NOTIFY darkThemeChanged)
+    Q_PROPERTY(QString themeFlavor READ themeFlavor
+                   WRITE setThemeFlavor NOTIFY themeFlavorChanged)
+    Q_PROPERTY(QString accentPreset READ accentPreset
+                   WRITE setAccentPreset NOTIFY accentPresetChanged)
+    Q_PROPERTY(QString customSeedColor READ customSeedColor
+                   WRITE setCustomSeedColor NOTIFY customSeedColorChanged)
+    Q_PROPERTY(double uiScale READ uiScale
+                   WRITE setUiScale NOTIFY uiScaleChanged)
+    Q_PROPERTY(QString canvasTexture READ canvasTexture
+                   WRITE setCanvasTexture NOTIFY canvasTextureChanged)
     Q_PROPERTY(int windowWidth READ windowWidth
                    WRITE setWindowWidth NOTIFY windowWidthChanged)
     Q_PROPERTY(int windowHeight READ windowHeight
@@ -35,6 +46,11 @@ public:
     [[nodiscard]] int guiScaleIndex() const noexcept { return m_guiScaleIndex; }
     [[nodiscard]] bool processAutoRefresh() const noexcept { return m_processAutoRefresh; }
     [[nodiscard]] bool darkTheme() const noexcept { return m_darkTheme; }
+    [[nodiscard]] QString themeFlavor() const noexcept { return m_themeFlavor; }
+    [[nodiscard]] QString accentPreset() const noexcept { return m_accentPreset; }
+    [[nodiscard]] QString customSeedColor() const noexcept { return m_customSeedColor; }
+    [[nodiscard]] double uiScale() const noexcept { return m_uiScale; }
+    [[nodiscard]] QString canvasTexture() const noexcept { return m_canvasTexture; }
     [[nodiscard]] int windowWidth() const noexcept { return m_windowWidth; }
     [[nodiscard]] int windowHeight() const noexcept { return m_windowHeight; }
 
@@ -44,6 +60,11 @@ public slots:
     void setGuiScaleIndex(int index);
     void setProcessAutoRefresh(bool enabled);
     void setDarkTheme(bool enabled);
+    void setThemeFlavor(const QString &flavor);
+    void setAccentPreset(const QString &preset);
+    void setCustomSeedColor(const QString &hexColor);
+    void setUiScale(double scale);
+    void setCanvasTexture(const QString &texture);
     void setWindowWidth(int width);
     void setWindowHeight(int height);
 
@@ -53,17 +74,29 @@ signals:
     void guiScaleIndexChanged();
     void processAutoRefreshChanged();
     void darkThemeChanged();
+    void themeFlavorChanged();
+    void accentPresetChanged();
+    void customSeedColorChanged();
+    void uiScaleChanged();
+    void canvasTextureChanged();
     void windowWidthChanged();
     void windowHeightChanged();
 
 private:
     void store(const char *key, const QVariant &value);
 
-    double m_navigationPaneWidth = 232.0;
+    double m_navigationPaneWidth = 236.0;
     int m_menuHotkey = 0xDE; // VK_OEM_7 / apostrophe
     int m_guiScaleIndex = 1; // M
     bool m_processAutoRefresh = false;
     bool m_darkTheme = false;
+    QString m_themeFlavor = QStringLiteral("latte");
+    QString m_lastLightFlavor = QStringLiteral("latte");
+    QString m_lastDarkFlavor = QStringLiteral("mocha");
+    QString m_accentPreset = QStringLiteral("mauve");
+    QString m_customSeedColor = QStringLiteral("#8839ef");
+    double m_uiScale = 1.0;
+    QString m_canvasTexture = QStringLiteral("ambient");
     int m_windowWidth = 1420;
     int m_windowHeight = 880;
 };

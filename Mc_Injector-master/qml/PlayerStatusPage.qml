@@ -7,43 +7,63 @@ import McOverlay 1.0
 
 Item {
     id: root
-    property color surfaceColor: "#FFFBFE"
-    property color textColor: "#1D1B20"
-    property color secondaryTextColor: "#49454F"
-    property color primaryColor: "#6750A4"
+    property color surfaceColor: Theme.mantle
+    property color textColor: Theme.text
+    property color secondaryTextColor: Theme.subtext0
+    property color primaryColor: Theme.accent
     property real modelYaw: 25
     property real cameraDistance: 66
+
+    readonly property real healthRatio: OverlayManager.playerMaxHealth > 0
+                                        ? Math.max(0, Math.min(1, OverlayManager.playerHealth / OverlayManager.playerMaxHealth))
+                                        : 0
 
     WheelPage {
         pageWheelEnabled: !skinMouse.containsMouse
         anchors.fill: parent
         contentWidth: width
-        contentHeight: content.implicitHeight + 68
+        contentHeight: content.implicitHeight + Theme.s(40)
         clip: true
         boundsBehavior: Flickable.StopAtBounds
 
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
         ColumnLayout {
             id: content
-            x: 34; y: 28
-            width: parent.width - 68
-            spacing: 18
+            x: Math.round((parent.width - width) / 2)
+            y: Theme.s(18)
+            width: Math.min(parent.width - Theme.s(40), 1080)
+            spacing: Theme.s(12)
 
-            Text { text: "Player Status"; color: root.textColor; font.pixelSize: 32; font.weight: Font.DemiBold }
-            Text {
-                text: "Live local-player identity and a draggable Minecraft skin preview"
-                color: root.secondaryTextColor; font.pixelSize: 14
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                Text {
+                    text: "Player status"
+                    color: Theme.text
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sp(18)
+                    font.weight: Font.DemiBold
+                }
+                Text {
+                    text: "Live local-player identity, health telemetry, and interactive 3D skin preview"
+                    color: Theme.subtext0
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.sp(12.5)
+                }
             }
 
             RowLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 510
-                spacing: 18
+                Layout.preferredHeight: Theme.s(470)
+                spacing: Theme.s(14)
 
+                // 3D Skin Showcase with strict 14px rounded mask (no corner bleed)
                 Item {
                     id: skinCard
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.minimumWidth: 480
+                    Layout.minimumWidth: 420
 
                     Item {
                         id: skinCardSource
@@ -53,73 +73,73 @@ Item {
 
                         Rectangle {
                             anchors.fill: parent
-                            radius: 26
-                            color: "#15121C"
+                            radius: Theme.s(14)
+                            color: "#11111b"
                         }
 
                         View3D {
-                        id: skinView
-                        anchors.fill: parent
-                        anchors.margins: 4
-                        // Offscreen rendering makes the View3D obey the rounded
-                        // parent clip. Inline rendering can extend through the
-                        // four rounded corners on some graphics backends.
-                        renderMode: View3D.Offscreen
-                        environment: SceneEnvironment {
-                            backgroundMode: SceneEnvironment.Color
-                            clearColor: "#15121C"
-                            antialiasingMode: SceneEnvironment.MSAA
-                            antialiasingQuality: SceneEnvironment.VeryHigh
-                        }
+                            id: skinView
+                            anchors.fill: parent
+                            anchors.margins: 2
+                            renderMode: View3D.Offscreen
+                            environment: SceneEnvironment {
+                                backgroundMode: SceneEnvironment.Color
+                                clearColor: "#11111b"
+                                antialiasingMode: SceneEnvironment.MSAA
+                                antialiasingQuality: SceneEnvironment.VeryHigh
+                            }
 
-                        PerspectiveCamera {
-                            id: camera
-                            position: Qt.vector3d(0, 17, root.cameraDistance)
-                            clipFar: 200
-                            fieldOfView: 30
-                        }
-                        DirectionalLight { eulerRotation.x: -28; eulerRotation.y: -35; brightness: 1.25; castsShadow: true }
-                        DirectionalLight { eulerRotation.x: 25; eulerRotation.y: 145; brightness: 0.55; color: "#D0BCFF" }
+                            PerspectiveCamera {
+                                id: camera
+                                position: Qt.vector3d(0, 17, root.cameraDistance)
+                                clipFar: 200
+                                fieldOfView: 30
+                            }
+                            DirectionalLight { eulerRotation.x: -28; eulerRotation.y: -35; brightness: 1.25; castsShadow: true }
+                            DirectionalLight { eulerRotation.x: 25; eulerRotation.y: 145; brightness: 0.55; color: Theme.accent }
 
-                        SkinAvatar {
-                            id: playerModel
-                            textureSource: SkinProfile.skinUrl
-                            slim: SkinProfile.slim
-                            visible: textureSource.toString().length > 0
-                            eulerRotation: Qt.vector3d(-7, root.modelYaw, 0)
-                        }
+                            SkinAvatar {
+                                id: playerModel
+                                textureSource: SkinProfile.skinUrl
+                                slim: SkinProfile.slim
+                                visible: textureSource.toString().length > 0
+                                eulerRotation: Qt.vector3d(-7, root.modelYaw, 0)
+                            }
 
-                        // Increment the current angle instead of restarting a
-                        // fixed 20 -> 380 animation. That preserves the exact
-                        // drag result when the mouse button is released.
-                        Timer {
-                            interval: 16
-                            repeat: true
-                            running: !skinMouse.dragging && SkinProfile.skinUrl.length > 0
-                            onTriggered: root.modelYaw = (root.modelYaw + 0.32) % 360
-                        }
+                            Timer {
+                                interval: 16
+                                repeat: true
+                                running: !skinMouse.dragging && SkinProfile.skinUrl.length > 0
+                                onTriggered: root.modelYaw = (root.modelYaw + 0.32) % 360
+                            }
                         }
                     }
 
                     Rectangle {
                         id: skinCardMask
                         anchors.fill: parent
-                        radius: 26
+                        radius: Theme.s(14)
                         color: "white"
                         antialiasing: true
                         visible: false
                         layer.enabled: true
                     }
 
-                    // QQuickItem.clip is rectangular even when its Rectangle
-                    // has a radius. Render the 3D card through a true rounded
-                    // alpha mask so the four View3D corners cannot protrude.
                     MultiEffect {
                         anchors.fill: parent
                         source: skinCardSource
                         maskEnabled: true
                         maskSource: skinCardMask
                         autoPaddingEnabled: false
+                    }
+
+                    // Crisp 1px border ring above the masked View3D
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.s(14)
+                        color: "transparent"
+                        border.width: 1
+                        border.color: Theme.divider
                     }
 
                     MouseArea {
@@ -141,62 +161,204 @@ Item {
                     }
 
                     BusyIndicator { anchors.centerIn: parent; running: SkinProfile.loading; visible: running }
-                    Text {
+
+                    Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.bottom: parent.bottom; anchors.bottomMargin: 18
-                        text: SkinProfile.skinUrl.length > 0 ? "Drag to rotate · wheel to zoom" : (SkinProfile.errorMessage || "Waiting for player identity")
-                        color: "#D0C8D7"; font.pixelSize: 12
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: Theme.s(12)
+                        height: Theme.s(24)
+                        width: hintText.implicitWidth + Theme.s(18)
+                        radius: height / 2
+                        color: "#CC181825"
+                        border.width: 1
+                        border.color: "#313244"
+                        Text {
+                            id: hintText
+                            anchors.centerIn: parent
+                            text: SkinProfile.skinUrl.length > 0
+                                  ? "Drag to rotate · Scroll to zoom"
+                                  : (SkinProfile.errorMessage || "Waiting for player identity")
+                            color: "#a6adc8"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.sp(11)
+                        }
                     }
                 }
 
+                // Right Telemetry Card (mantle)
                 Rectangle {
-                    Layout.preferredWidth: 360
+                    Layout.preferredWidth: Theme.s(336)
                     Layout.fillHeight: true
-                    radius: 26
-                    color: root.surfaceColor
+                    radius: Theme.s(14)
+                    antialiasing: true
+                    color: Theme.mantle
                     border.width: 1
-                    border.color: "#E7E0EC"
+                    border.color: Theme.divider
 
                     ColumnLayout {
-                        anchors.fill: parent; anchors.margins: 24; spacing: 18
+                        anchors.fill: parent
+                        anchors.margins: Theme.s(18)
+                        spacing: Theme.s(14)
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.s(12)
+                            readonly property string pName: SkinProfile.displayName || OverlayManager.playerName || "Waiting for Minecraft"
+                            Rectangle {
+                                Layout.preferredWidth: Theme.s(42)
+                                Layout.preferredHeight: Theme.s(42)
+                                radius: Theme.s(10)
+                                color: Theme.avatarBg(parent.pName)
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: parent.parent.pName.charAt(0).toUpperCase()
+                                    color: Theme.avatarFg(parent.parent.pName)
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.sp(18)
+                                    font.weight: Font.Bold
+                                }
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: parent.parent.pName
+                                    color: Theme.text
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.sp(16)
+                                    font.weight: Font.DemiBold
+                                    elide: Text.ElideRight
+                                }
+                                Rectangle {
+                                    Layout.preferredHeight: Theme.s(20)
+                                    Layout.preferredWidth: matchPillTxt.implicitWidth + Theme.s(12)
+                                    radius: Theme.s(5)
+                                    color: OverlayManager.matchActive ? Theme.greenContainer : Theme.surface0
+                                    Text {
+                                        id: matchPillTxt
+                                        anchors.centerIn: parent
+                                        text: OverlayManager.matchActive ? "BED WARS MATCH" : "LOBBY / IDLE"
+                                        color: OverlayManager.matchActive ? Theme.onGreenContainer : Theme.subtext0
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.sp(10)
+                                        font.weight: Font.Bold
+                                        font.letterSpacing: 0.5
+                                    }
+                                }
+                            }
+                        }
+
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.divider }
+
+                        // Health Block
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.s(6)
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text {
+                                    text: "Health"
+                                    color: Theme.subtext0
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.sp(12)
+                                    font.weight: Font.Medium
+                                }
+                                Item { Layout.fillWidth: true }
+                                Text {
+                                    text: OverlayManager.gameStateAvailable
+                                          ? Number(OverlayManager.playerHealth).toFixed(1) + " / " + Number(OverlayManager.playerMaxHealth).toFixed(1) + " HP"
+                                          : "—"
+                                    color: Theme.text
+                                    font.family: Theme.monoFontFamily
+                                    font.pixelSize: Theme.sp(13)
+                                    font.weight: Font.DemiBold
+                                }
+                            }
+                            Rectangle {
+                                id: healthTrack
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: Theme.s(7)
+                                radius: height / 2
+                                color: Theme.surface0
+                                clip: true
+                                Rectangle {
+                                    width: healthTrack.width * root.healthRatio
+                                    height: parent.height
+                                    radius: parent.radius
+                                    color: root.healthRatio > 0.55 ? Theme.green
+                                           : (root.healthRatio > 0.25 ? Theme.yellow : Theme.red)
+                                    Behavior on width { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                                    Behavior on color { ColorAnimation { duration: 180 } }
+                                }
+                            }
+                        }
+
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.divider }
+
+                        // Entity ID & Coordinates tiles
                         Rectangle {
-                            Layout.preferredWidth: 58; Layout.preferredHeight: 58; radius: 19
-                            color: "#EADDFF"
-                            Text { anchors.centerIn: parent; text: "P"; color: "#21005D"; font.pixelSize: 24; font.weight: Font.Bold }
-                        }
-                        Text {
                             Layout.fillWidth: true
-                            text: SkinProfile.displayName || OverlayManager.playerName || "Waiting for Minecraft"
-                            color: root.textColor; font.pixelSize: 25; font.weight: Font.DemiBold
-                            elide: Text.ElideRight
+                            implicitHeight: entityRow.implicitHeight + Theme.s(16)
+                            radius: Theme.s(10)
+                            color: Theme.base
+                            border.width: 1
+                            border.color: Theme.divider
+                            RowLayout {
+                                id: entityRow
+                                anchors.fill: parent
+                                anchors.margins: Theme.s(8)
+                                Text {
+                                    text: "Entity ID"
+                                    color: Theme.subtext0
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.sp(12)
+                                }
+                                Item { Layout.fillWidth: true }
+                                Text {
+                                    text: OverlayManager.gameStateAvailable ? String(OverlayManager.playerEntityId) : "—"
+                                    color: Theme.text
+                                    font.family: Theme.monoFontFamily
+                                    font.pixelSize: Theme.sp(13)
+                                    font.weight: Font.DemiBold
+                                }
+                            }
                         }
-                        Text {
-                            text: OverlayManager.matchActive ? "BED WARS MATCH ACTIVE" : "NOT IN A MATCH"
-                            color: OverlayManager.matchActive ? "#20853B" : root.secondaryTextColor
-                            font.pixelSize: 11; font.weight: Font.Bold; font.letterSpacing: 0.8
-                        }
-                        Text { text: "Health"; color: root.secondaryTextColor; font.pixelSize: 12; font.weight: Font.Medium }
-                        ProgressBar {
+
+                        Rectangle {
                             Layout.fillWidth: true
-                            value: OverlayManager.playerMaxHealth > 0 ? OverlayManager.playerHealth / OverlayManager.playerMaxHealth : 0
+                            implicitHeight: posCol.implicitHeight + Theme.s(16)
+                            radius: Theme.s(10)
+                            color: Theme.base
+                            border.width: 1
+                            border.color: Theme.divider
+                            ColumnLayout {
+                                id: posCol
+                                anchors.fill: parent
+                                anchors.margins: Theme.s(8)
+                                spacing: Theme.s(4)
+                                Text {
+                                    text: "World coordinates (X, Y, Z)"
+                                    color: Theme.subtext0
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.sp(12)
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: OverlayManager.gameStateAvailable
+                                          ? Number(OverlayManager.playerX).toFixed(2) + ",  "
+                                            + Number(OverlayManager.playerY).toFixed(2) + ",  "
+                                            + Number(OverlayManager.playerZ).toFixed(2)
+                                          : "—"
+                                    color: Theme.text
+                                    font.family: Theme.monoFontFamily
+                                    font.pixelSize: Theme.sp(12.5)
+                                    font.weight: Font.Medium
+                                    wrapMode: Text.WrapAnywhere
+                                }
+                            }
                         }
-                        Text {
-                            text: OverlayManager.gameStateAvailable
-                                  ? Number(OverlayManager.playerHealth).toFixed(1) + " / " + Number(OverlayManager.playerMaxHealth).toFixed(1) + " HP"
-                                  : "—"
-                            color: root.textColor; font.pixelSize: 20; font.weight: Font.DemiBold
-                        }
-                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: "#E7E0EC" }
-                        Text { text: "Entity ID"; color: root.secondaryTextColor; font.pixelSize: 12 }
-                        Text { text: OverlayManager.gameStateAvailable ? OverlayManager.playerEntityId : "—"; color: root.textColor; font.pixelSize: 18 }
-                        Text { text: "Position"; color: root.secondaryTextColor; font.pixelSize: 12 }
-                        Text {
-                            Layout.fillWidth: true
-                            text: OverlayManager.gameStateAvailable
-                                  ? Number(OverlayManager.playerX).toFixed(2) + ", " + Number(OverlayManager.playerY).toFixed(2) + ", " + Number(OverlayManager.playerZ).toFixed(2)
-                                  : "—"
-                            color: root.textColor; font.pixelSize: 16; wrapMode: Text.WrapAnywhere
-                        }
+
                         Item { Layout.fillHeight: true }
                     }
                 }
